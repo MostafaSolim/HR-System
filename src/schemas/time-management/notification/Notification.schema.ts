@@ -1,9 +1,9 @@
 import {holidayType, notificationType, punchType, sourceType, statusType2} from "../enums";
 
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
-import { Types } from "mongoose";
+import {Types } from "mongoose";
 
-import { Employee } from "../Shared Schema/employee.schema";
+import { Employee } from "/sche";
 import { Department } from "../Shared Schema/department.schema";
 import { Position } from "../Shared Schema/position.schema";
 
@@ -21,8 +21,7 @@ export class Notification {
     toRole: string;
 
     @Prop({ required: true })
-    payload: Types.Mixed;
-
+    payload: Schema.Types.Mixed;
 
     @Prop({default: Date.now})
     createdAt: Date;
@@ -59,14 +58,6 @@ export class Holiday {
     @Prop()
     notes: string
 } export const HolidaySchema = SchemaFactory.createForClass(Holiday);
-
-export class WeeklyRestDays{
-    @Prop({required: true, enum: [0,1,2,3,4,5,6]})
-    weekday: Number;
-
-    @Prop()
-    appliesTo: { departments: [String], positions: [String] }
-} export const WeeklyRestDaySchema = SchemaFactory.createForClass(WeeklyRestDays);
 
 export class Punch {
     @Prop({required: true, default: Date.now})

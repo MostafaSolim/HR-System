@@ -17,7 +17,7 @@ export enum holidayType {
     CUSTOM = "custom",
 }
 
-export enum ShiftType {
+export enum shiftType {
     NORMAL = "normal",
     SPLIT = "split",
     OVERNIGHT = "overnight",

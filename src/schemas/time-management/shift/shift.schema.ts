@@ -1,4 +1,4 @@
-import {scheduleType, ShiftType, statusType} from "./enums";
+import {scheduleType, shiftType, statusType} from "../enums";
 import {Prop, Schema, SchemaFactory} from "@nestjs/mongoose";
 import {Types} from "mongoose";
 
@@ -10,8 +10,8 @@ export class ShiftTemplate {
     @Prop({ index: true })
     code: string;
 
-    @Prop({ enum: Object.values(ShiftType), required: true })
-    type: ShiftType;
+    @Prop({ enum: Object.values(shiftType), required: true })
+    type: shiftType;
 
     @Prop({ required: true, default: Date.now})
     startTime: Date;
@@ -70,3 +70,25 @@ export class EmployeeShiftAssignment {
     @Prop({ default:false })
     expiryNotificationSent: boolean;
 } export const EmployeeShiftAssignmentSchema = SchemaFactory.createForClass(EmployeeShiftAssignment);
+
+@Schema()
+export class CustomSchedule {
+    @Prop({ ref: 'Employee', required: true })
+    employeeId?: Types.ObjectId;
+
+    @Prop({ type: [Number], required: true }) // e.g., [1,1,0,1,0,1,0] for days worked
+    weeklyPattern: number[];
+
+    @Prop({ default: 'flexible' , enum: Object.values(scheduleType), required: true })
+    type: scheduleType;
+
+    @Prop()
+    startTime: Date;
+
+    @Prop()
+    endTime: Date;
+
+    @Prop()
+    notes: string;
+}
+export const CustomScheduleSchema = SchemaFactory.createForClass(CustomSchedule);
