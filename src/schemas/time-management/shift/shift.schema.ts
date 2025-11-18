@@ -1,8 +1,8 @@
-import {scheduleType, shiftType, statusType} from "../enums";
-import {Prop, Schema, SchemaFactory} from "@nestjs/mongoose";
-import {Types} from "mongoose";
+import { scheduleType, shiftType, statusType } from "../enums";
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { Types, Schema as MongooseSchema } from "mongoose";
 
-@Schema()
+@Schema({ timestamps: true })
 export class ShiftTemplate {
     @Prop({ required: true })
     name: string;
@@ -13,7 +13,7 @@ export class ShiftTemplate {
     @Prop({ enum: Object.values(shiftType), required: true })
     type: shiftType;
 
-    @Prop({ required: true, default: Date.now})
+    @Prop({ required: true })
     startTime: Date;
 
     @Prop({ required: true })
@@ -27,32 +27,35 @@ export class ShiftTemplate {
 
     @Prop()
     notes: string;
+
+    @Prop({ enum: ['Active', 'Inactive', 'Archived'], default: 'Active' })
+    status: string;
 } export const ShiftTemplateSchema = SchemaFactory.createForClass(ShiftTemplate);
 
-@Schema()
+@Schema({ timestamps: true })
 export class EmployeeShiftAssignment {
-    @Prop({ ref: "Employee"})
-    employeeId?: Types.ObjectId;
+    @Prop({ required: true, ref: "Employee", index: true, type: MongooseSchema.Types.ObjectId })
+    employeeId: Types.ObjectId;
 
-    @Prop({ ref: "Department"})
-    departmentId?: Types.ObjectId;
+    @Prop({ required: true, ref: "Department", type: MongooseSchema.Types.ObjectId })
+    departmentId: Types.ObjectId;
 
-    @Prop({ ref: "Position"})
-    positionId?: Types.ObjectId;
+    @Prop({ required: true, ref: "Position", type: MongooseSchema.Types.ObjectId })
+    positionId: Types.ObjectId;
 
-    @Prop({ ref: "ShiftTemplate", required: true })
-    shiftTemplateId?: Types.ObjectId;
+    @Prop({ required: true, ref: "ShiftTemplate", type: MongooseSchema.Types.ObjectId })
+    shiftTemplateId: Types.ObjectId;
 
-    @Prop({ required: true, default: Date.now })
+    @Prop({ required: true })
     effectiveFrom: Date;
+
+    @Prop()
+    effectiveTo?: Date;
 
     @Prop({ enum: Object.values(statusType), required: true })
     status: statusType;
 
-    @Prop()
-    effectiveTo: Date;
-
-    @Prop({enum: Object.values(scheduleType), required: true })
+    @Prop({ enum: Object.values(scheduleType), required: true })
     scheduleType: scheduleType;
 
     @Prop()
@@ -65,18 +68,52 @@ export class EmployeeShiftAssignment {
     assignedAt: Date;
 
     @Prop()
-    AutoExpireAt: Date;
+    autoExpireAt?: Date;
 
-    @Prop({ default:false })
+    @Prop({ default: false })
     expiryNotificationSent: boolean;
+
+    @Prop({ enum: ["Pending", "Approved", "Rejected", "Escalated"], default: "Pending" })
+    approvalStatus: string;
+
+    @Prop({ ref: "Employee" })
+    approvedBy?: Types.ObjectId;
+
+    @Prop()
+    approvedAt?: Date;
+
+    @Prop({ default: false })
+    escalationSent: boolean;
+
+    @Prop()
+    deviceId?: string;
+
+    @Prop()
+    terminalId?: string;
+
+    @Prop()
+    location?: string;
+
+    @Prop({ ref: "VacationPackage" })
+    vacationPackageId?: Types.ObjectId;
+
+    @Prop({ type: [Date] })
+    holidays?: Date[];
+
+    @Prop({ ref: "Employee" })
+    createdBy?: Types.ObjectId;
 } export const EmployeeShiftAssignmentSchema = SchemaFactory.createForClass(EmployeeShiftAssignment);
 
-@Schema()
+
+@Schema({ timestamps: true })
 export class CustomSchedule {
     @Prop({ ref: 'Employee', required: true })
     employeeId: Types.ObjectId;
 
-    @Prop({ type: [Number], required: true }) // e.g., [1,1,0,1,0,1,0] for days worked
+    @Prop({ ref: 'EmployeeShiftAssignment', required: true })
+    shiftAssignmentId: Types.ObjectId; // link to assigned shift
+
+    @Prop({ type: [Number], required: true, validate: [(val: number[]) => val.length === 7, 'weeklyPattern must have 7 values'] })
     weeklyPattern: number[];
 
     @Prop({ default: 'flexible', enum: ['flexible', 'compressed', 'rotational'] })
@@ -90,5 +127,4 @@ export class CustomSchedule {
 
     @Prop()
     notes: string;
-}
-export const CustomScheduleSchema = SchemaFactory.createForClass(CustomSchedule);
+} export const CustomScheduleSchema = SchemaFactory.createForClass(CustomSchedule);

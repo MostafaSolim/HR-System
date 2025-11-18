@@ -1,80 +1,85 @@
-import {Prop, Schema, SchemaFactory} from "@nestjs/mongoose";
-import {Types} from "mongoose";
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { Types } from "mongoose";
 
 @Schema()
-class Overtime {
+export class Overtime {
     @Prop({ default: true })
-    enabled!: boolean;
+    enabled: boolean;
 
     @Prop({ default: true })
-    approvalRequired!: boolean;
+    approvalRequired: boolean;
 
     @Prop({ default: 1.5 })
-    rateMultiplier!: number;
+    rateMultiplier: number;
 
-    @Prop({default:4})
-    maxDailyHours!: number;
+    @Prop({ default: 4 })
+    maxDailyHours: number;
 }
+export const OvertimeSchema = SchemaFactory.createForClass(Overtime);
 
 @Schema()
-class Lateness {
-    @Prop({default:5})
-    gracePeriodMinutes!: number;
+export class Lateness {
+    @Prop({ default: 5 })
+    gracePeriodMinutes: number;
 
-    @Prop({default:0})
-    penaltyPerMinute!: number;
+    @Prop({ default: 0 })
+    penaltyPerMinute: number;
 
-    @Prop({default:0})
-    penaltyCapPerDay!: number;
+    @Prop({ default: 0 })
+    penaltyCapPerDay: number;
 
-    @Prop({default:30})
-    repeatedLatenessWindowDays!: number;
+    @Prop({ default: 30 })
+    repeatedLatenessWindowDays: number;
 
-    @Prop({default:3})
-    repeatedLatenessThreshold!: number;
+    @Prop({ default: 3 })
+    repeatedLatenessThreshold: number;
 }
+export const LatenessSchema = SchemaFactory.createForClass(Lateness);
 
 @Schema()
-class WeekendWork {
+export class WeekendWork {
     @Prop({ default: true })
-    enabled!: boolean;
+    enabled: boolean;
 
     @Prop({ default: true })
-    approvalRequired!: boolean;
+    approvalRequired: boolean;
 
     @Prop({ default: 2 })
-    rateMultiplier!: number;
+    rateMultiplier: number;
 }
+export const WeekendWorkSchema = SchemaFactory.createForClass(WeekendWork);
 
 @Schema()
-class Escalation {
+export class Escalation {
     @Prop({ default: true })
-    enabled!: boolean;
+    enabled: boolean;
 
     @Prop({ default: 48 })
-    escalateAfterHours!: number;
+    escalateAfterHours: number;
 }
+export const EscalationSchema = SchemaFactory.createForClass(Escalation);
 
-@Schema()
-export class Policy{
-    @Prop({required: true})
+@Schema({ timestamps: true })
+export class Policy {
+    @Prop({ required: true })
     name: string;
 
     @Prop()
-    description: string;
+    description?: string;
 
-    @Prop({ type: Overtime })
+    @Prop({ type: OvertimeSchema, default: () => ({}) })
     overtime: Overtime;
 
-    @Prop({ type: Lateness })
+    @Prop({ type: LatenessSchema, default: () => ({}) })
     lateness: Lateness;
 
-    @Prop({ type: WeekendWork })
+    @Prop({ type: WeekendWorkSchema, default: () => ({}) })
     weekendWork: WeekendWork;
 
-    @Prop({ type: Escalation })
+    @Prop({ type: EscalationSchema, default: () => ({}) })
     escalation: Escalation;
 
     @Prop({ ref: "Employee", required: true })
     createdBy: Types.ObjectId;
-} export const PolicySchema = SchemaFactory.createForClass(Policy);
+}
+export const PolicySchema = SchemaFactory.createForClass(Policy);
