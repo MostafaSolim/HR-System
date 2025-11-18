@@ -74,13 +74,13 @@ export class EmployeeShiftAssignment {
 @Schema()
 export class CustomSchedule {
     @Prop({ ref: 'Employee', required: true })
-    employeeId?: Types.ObjectId;
+    employeeId: Types.ObjectId;
 
     @Prop({ type: [Number], required: true }) // e.g., [1,1,0,1,0,1,0] for days worked
     weeklyPattern: number[];
 
-    @Prop({ default: 'flexible' , enum: Object.values(scheduleType), required: true })
-    type: scheduleType;
+    @Prop({ default: 'flexible', enum: ['flexible', 'compressed', 'rotational'] })
+    type: string;
 
     @Prop()
     startTime: Date;
