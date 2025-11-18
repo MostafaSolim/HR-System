@@ -23,6 +23,7 @@ export class Notification {
     @Prop({ required: true })
     payload: Types.Mixed;
 
+
     @Prop({default: Date.now})
     createdAt: Date;
 
