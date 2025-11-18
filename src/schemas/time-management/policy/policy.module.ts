@@ -1,9 +1,19 @@
-import { Module } from '@nestjs/common';
-import { PolicyService } from './policy/policy.service';
-import { PolicyController } from './policy/policy.controller';
+import { Module } from "@nestjs/common";
+import { MongooseModule } from "@nestjs/mongoose";
+import {
+    Policy,
+    PolicySchema
+} from "./policy.schema";
 
 @Module({
-  providers: [PolicyService],
-  controllers: [PolicyController]
+    imports: [
+        MongooseModule.forFeature([
+            {
+                name: Policy.name,
+                schema: PolicySchema
+            }
+        ])
+    ],
+    exports: [MongooseModule]
 })
 export class PolicyModule {}
