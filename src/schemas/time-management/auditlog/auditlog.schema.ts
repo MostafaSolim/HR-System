@@ -1,28 +1,31 @@
-import {Prop, Schema} from "@nestjs/mongoose";
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+    import { Types, Schema as MongooseSchema } from "mongoose";
 
-@Schema()
-export class AuditLog {
-    @Prop({ref: "Employee"})
-    actorId?: Types.ObjectId;
+    @Schema()
+    export class AuditLog {
+        @Prop({ ref: "Employee" })
+        actorId?: Types.ObjectId;
 
-    @Prop({required: true})
-    action: string;
+        @Prop({ required: true })
+        action: string;
 
-    @Prop()
-    targetCollection: string;
+        @Prop()
+        targetCollection: string;
 
-    @Prop({ref: "Employee"})
-    targetId: Types.ObjectId;
+        @Prop({ ref: "Employee" })
+        targetId: MongooseSchema.Types.ObjectId;
 
-    @Prop()
-    before: Types.Mixed;
+        @Prop()
+        before: MongooseSchema.Types.Mixed;
 
-    @Prop()
-    after: Types.Mixed;
+        @Prop()
+        after: MongooseSchema.Types.Mixed;
 
-    @Prop({default: Date.now})
-    timestamp: Date;
+        @Prop({ default: Date.now })
+        timestamp: Date;
 
-    @Prop()
-    notes: string
-} export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
+        @Prop()
+        notes: string;
+    }
+
+    export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
