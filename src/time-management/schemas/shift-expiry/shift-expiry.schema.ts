@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import mongoose from "mongoose";
+import {expiryStatus} from "../enums";
 
 @Schema({ timestamps: true })
 export class ShiftExpiry {
@@ -10,5 +11,11 @@ export class ShiftExpiry {
     expiryDate: Date;
 
     @Prop()
+    isReadExpiryNotification: boolean;
+
+    @Prop()
     expiryNotificationSent: Date;
+
+    @Prop({type: String, enum: Object.values(expiryStatus), default: "pending"})
+    status: expiryStatus;
 } export const ShiftExpirySchema = SchemaFactory.createForClass(ShiftExpiry)

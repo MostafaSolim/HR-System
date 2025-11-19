@@ -10,6 +10,6 @@ import { VacationPackageController } from './vacation-package/vacation-package.c
   ],
   controllers: [VacationPackageController],
   providers: [VacationPackageService],
-  exports: [VacationPackageService],
+  exports: [VacationPackageModule],
 })
 export class VacationPackageModule {}

@@ -1,16 +1,17 @@
-// backend/src/time-management/schemas/cross-module/cross-module.module.ts
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { CrossModule, Esca } from './escalation.schema';
-import { CrossModuleService } from '../escalation/escalation/escalation.controller';
-import { CrossModuleController } from '../escalation/escalation/escalation.controller';
+import { Escalation, EscalationSchema } from './escalation.schema';
+import { EscalationService } from './escalation/escalation.service';
+import { EscalationController } from './escalation/escalation.controller';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: CrossModule.name, schema: CrossModuleSchema }]),
+    MongooseModule.forFeature([
+      { name: Escalation.name, schema: EscalationSchema },
+    ]),
   ],
-  controllers: [CrossModuleController],
-  providers: [CrossModuleService],
-  exports: [CrossModuleService],
+  controllers: [EscalationController],
+  providers: [EscalationService],
+  exports: [EscalationModule],
 })
-export class CrossModuleModule {}
+export class EscalationModule {}

@@ -45,3 +45,29 @@ export enum assignmentStatus {
     EXPIRED = "expired",
     PENDING = "pending",
 }
+
+export enum exceptionType {
+    CORRECTION = "correction",
+    OVERTIME = "overtime",
+    PERMISSION = "permission",
+}
+
+export enum exceptionStatus {
+    PENDING = "pending",
+    APPROVED = "approved",
+    REJECTED = "rejected",
+    ESCALATED = "escalated",
+}
+
+export enum expiryStatus {
+    PENDING = "pending",
+    NOTIFIED = "notified",
+    RENEWED = "renewed",
+    ARCHIVED = "archived",
+}
+
+export enum punchStatus {
+    PENDING = "pending",
+    CORRECTED = "corrected",
+    IGNORED = "ignored",
+}

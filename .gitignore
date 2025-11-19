@@ -33,6 +33,7 @@ lerna-debug.log*
 .log
 
 MISSING.md
+.rar
 
 # IDE - VSCode
 .vscode/*

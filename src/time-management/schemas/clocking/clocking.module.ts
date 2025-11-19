@@ -8,7 +8,7 @@ import { ClockingController } from './clocking/clocking.controller';
   imports: [
     MongooseModule.forFeature([{ name: Clocking.name, schema: ClockingSchema }]),
   ],
-  exports: [MongooseModule],
+  exports: [ClockingModule],
   providers: [ClockingService],
   controllers: [ClockingController],
 })

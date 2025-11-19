@@ -15,5 +15,6 @@ import { ShiftAssignmentManagementService } from './shift-assignment-management/
   ],
   controllers: [ShiftAssignmentManagementController],
   providers: [ShiftAssignmentManagementService],
+    exports: [ShiftAssignmentManagementService],
 })
 export class ShiftAssignmentManagementModule {}

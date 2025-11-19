@@ -1,4 +1,4 @@
 import { Controller } from '@nestjs/common';
 
-@Controller('cross-modules')
+@Controller('cross-module')
 export class CrossModulesController {}

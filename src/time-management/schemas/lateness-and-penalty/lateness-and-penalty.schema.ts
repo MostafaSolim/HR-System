@@ -22,4 +22,4 @@ export class LatenessAndPenalty {
     @Prop ({ type: mongoose.Schema.Types.ObjectId, ref: "CrossModule" })
     crossModule: CrossModule;
 
-} export const CrossModuleSchema = SchemaFactory.createForClass(CrossModule)
+} export const LatenessAndPenaltySchema = SchemaFactory.createForClass(LatenessAndPenalty)

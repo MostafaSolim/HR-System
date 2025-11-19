@@ -15,4 +15,7 @@ export class VacationPackage {
     @Prop([{ type: Date }])
     holidays: Date[];
 
+    @Prop({type: mongoose.Schema.Types.ObjectId, ref: 'ShiftSchedule', required: true})
+    linkedSchedule: string;
+
 } export const VacationPackageSchema = SchemaFactory.createForClass(VacationPackage);
