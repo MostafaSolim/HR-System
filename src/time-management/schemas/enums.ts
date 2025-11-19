@@ -1,12 +1,41 @@
-export enum shiftConfig {
+export enum schedulingRule {
+    FLEXIBLE = "flexible",
+    ROTATIONAL = "rotational",
+    COMPRESSED = "compressed",
+}
+
+export enum clockType {
+    IN = "In",
+    OUT = "Out",
+}
+
+export enum shiftNames {
+    //(Fixed Core Hours, Flex-Time, Rotational, Split, Custom Weekly Patterns, Overtime).
+    FIXED_CORE_HOURS = "Fixed Core Hours",
+    FLEX_TIME = "Flex-Time",
+    ROTATIONAL = "Rotational",
+    SPLIT = "Split",
+    CUSTOM_WEEKLY_PATTERNS = "Custom Weekly Patterns",
+    OVERTIME = "Overtime",
+}
+
+export enum shiftTypes {
     NORMAL = "normal",
     SPLIT = "split",
     OVERNIGHT = "overnight",
     ROTATIONAL = "rotational",
 }
 
-export enum schedulingRule {
-    FLEXIBLE = "flexible",
-    ROTATIONAL = "rotational",
-    COMPRESSED = "compressed",
+export enum assignmentType {
+    INDIVIDUAL = "individual",
+    DEPARTMENT = "department",
+    POSITION = "position",
+    BULK = "bulk",
+}
+
+export enum assignmentStatus {
+    APPROVED = "approved",
+    CANCELLED = "cancelled",
+    EXPIRED = "expired",
+    PENDING = "pending",
 }
