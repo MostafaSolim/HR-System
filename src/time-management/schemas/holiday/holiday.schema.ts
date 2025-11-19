@@ -1,5 +1,4 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
-import mongoose from "mongoose";
 
 @Schema({ timestamps: true })
 export class Holiday {
@@ -17,4 +16,5 @@ export class Holiday {
 
     @Prop({ required: true, default: false })
     isWeekEnd: boolean;
+
 } export const HolidaySchema = SchemaFactory.createForClass(Holiday);

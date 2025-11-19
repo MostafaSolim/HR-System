@@ -1,6 +1,5 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import mongoose from "mongoose";
-import {UserRole} from "../../../shared/schema";
 import {shiftTypes} from "../enums";
 
 @Schema({ _id: false , timestamps: true })

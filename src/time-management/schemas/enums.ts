@@ -4,6 +4,12 @@ export enum schedulingRule {
     COMPRESSED = "compressed",
 }
 
+export enum shiftStatus {
+    ACTIVE = "active",
+    INACTIVE = "inactive",
+    ARCHIVED = "archived",
+}
+
 export enum clockType {
     IN = "In",
     OUT = "Out",

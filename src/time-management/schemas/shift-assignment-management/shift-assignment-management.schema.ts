@@ -16,8 +16,11 @@ export class ShiftAssignmentManagement {
     @Prop([{type: mongoose.Schema.Types.ObjectId, ref: "Employee"}])
     bulkEmployeeIds: mongoose.Types.ObjectId[];
 
-    @Prop({required:true, enum:Object.values(shiftTypes)})
-    shiftConfig:shiftTypes;
+    @Prop({ type: mongoose.Schema.Types.ObjectId, ref: "ShiftConfiguration", required: true })
+    shiftConfigId: string;
+
+    @Prop({ required: true, enum: Object.values(shiftTypes) })
+    shiftType: shiftTypes;
 
     @Prop({required: true, enum: Object.values(assignmentType)})
     assignmentType: assignmentType;
@@ -36,5 +39,8 @@ export class ShiftAssignmentManagement {
 
     @Prop({default: Date.now})
     assignedAt:Date;
+
+    @Prop({default: false})
+    isExpired: boolean;
 
 } export const ShiftAssignmentManagementSchema = SchemaFactory.createForClass(ShiftAssignmentManagement);
