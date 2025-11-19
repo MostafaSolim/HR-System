@@ -1,3 +1,5 @@
+import {Prop, Schema} from "@nestjs/mongoose";
+
 export enum schedulingRule {
     FLEXIBLE = "flexible",
     ROTATIONAL = "rotational",
@@ -52,6 +54,12 @@ export enum exceptionType {
     PERMISSION = "permission",
 }
 
+export enum exceptionType2 {
+    LATE = "Late",
+    EARLYLEAVE = "EarlyLeave",
+    MISSINGPUNCH = "MissingPunch",
+}
+
 export enum exceptionStatus {
     PENDING = "pending",
     APPROVED = "approved",
@@ -70,4 +78,30 @@ export enum punchStatus {
     PENDING = "pending",
     CORRECTED = "corrected",
     IGNORED = "ignored",
+}
+
+export enum permissionType {
+    EARLYIN = "EarlyIn",
+    LATEOUT = "LateOut",
+    OUTOFHOURS = "OutOfHours",
+    TOTAL = "Total",
+}
+
+export enum permissionStatus {
+    PENDING = "Pending",
+    APPROVED = "Approved",
+    REJECTED = "Rejected",
+}
+
+export enum WorkType {
+    OVERTIME = "Overtime",
+    SHORT_TIME = "ShortTime",
+    WEEKEND = "Weekend",
+    HOLIDAY = "Holiday",
+}
+
+export enum ApprovalType {
+    NONE = "None",
+    PRE_APPROVAL = "PreApproval",
+    POST_APPROVAL = "PostApproval",
 }
