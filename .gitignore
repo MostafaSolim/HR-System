@@ -28,6 +28,12 @@ lerna-debug.log*
 .settings/
 *.sublime-workspace
 
+/src/shared
+
+.log
+
+MISSING.md
+
 # IDE - VSCode
 .vscode/*
 !.vscode/settings.json
