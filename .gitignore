@@ -28,7 +28,7 @@ lerna-debug.log*
 .settings/
 *.sublime-workspace
 
-/src/shared
+/src/schemas/shared
 
 .log
 
