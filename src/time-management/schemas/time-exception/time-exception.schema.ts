@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import mongoose from "mongoose";
 import {exceptionStatus, exceptionType} from "../enums";
 
-@Schema()
+@Schema({timestamps: true})
 export class TimeException {
     @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Employee', required: true })
     employee: string;
@@ -36,5 +36,12 @@ export class TimeException {
 
     @Prop()
     reviewNotes?: string;
+
+    @Prop({type: Date, default: Date.now})
+    createdAt?: Date;
+
+    @Prop({type: Date})
+    updatedAt?: Date;
+
 
 } export const TimeExceptionSchema = SchemaFactory.createForClass(TimeException);

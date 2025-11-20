@@ -10,11 +10,11 @@ export class ShiftExpiry {
     @Prop({ required: true })
     expiryDate: Date;
 
-    @Prop()
+    @Prop({ default: false })
     isReadExpiryNotification: boolean;
 
     @Prop()
-    expiryNotificationSent: Date;
+    expiryNotificationSent?: Date;
 
     @Prop({type: String, enum: Object.values(expiryStatus), default: "pending"})
     status: expiryStatus;
