@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import { Schema, Prop, SchemaFactory } from "@nestjs/mongoose";
 import { AttendanceRecord, Punch } from "./attendance-record.schema";
 import { HydratedDocument } from "mongoose";
-import { CorrectionRequestStatus } from "./enums/index";
+import { CorrectionRequestStatus } from "./enums";
 
 export type AttendanceCorrectionRequestDocument = HydratedDocument<AttendanceCorrectionRequest>;
 
@@ -19,6 +19,4 @@ export class AttendanceCorrectionRequest{
 
     @Prop({ enum: CorrectionRequestStatus, default: CorrectionRequestStatus.SUBMITTED })
     status: CorrectionRequestStatus;
-}
-
-export const AttendanceCorrectionRequestSchema = SchemaFactory.createForClass(AttendanceCorrectionRequest);
+} export const AttendanceCorrectionRequestSchema = SchemaFactory.createForClass(AttendanceCorrectionRequest);

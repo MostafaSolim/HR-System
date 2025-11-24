@@ -1,7 +1,7 @@
 import { Schema, SchemaFactory, Prop } from "@nestjs/mongoose";
 import { Types } from "mongoose";
 import { HydratedDocument } from "mongoose";
-import { PunchType } from "./enums/index";
+import { PunchType } from "../enums";
 
 export type Punch = {
     type: PunchType;
@@ -29,6 +29,4 @@ export class AttendanceRecord{
 
     @Prop({ default: true }) // should be set to false when there is an attendance correction request that is not yet resolved
     finalisedForPayroll: boolean;
-}
-
-export const AttendanceRecordSchema = SchemaFactory.createForClass(AttendanceRecord);
+} export const AttendanceRecordSchema = SchemaFactory.createForClass(AttendanceRecord);

@@ -17,6 +17,4 @@ export class OvertimeRule {
     @Prop({default: false})
     approved: boolean;
 
-}
-
-export const OvertimeRuleSchema = SchemaFactory.createForClass(OvertimeRule);
+} export const OvertimeRuleSchema = SchemaFactory.createForClass(OvertimeRule);

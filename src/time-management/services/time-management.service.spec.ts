@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { TimeManagementService } from './time-management.service';
+import { TimeManagementService } from '../time-management.service';
 
 describe('TimeManagementService', () => {
   let service: TimeManagementService;

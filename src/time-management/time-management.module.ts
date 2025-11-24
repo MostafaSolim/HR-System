@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { TimeManagementController } from './time-management.controller';
-import { TimeManagementService } from './time-management.service';
+import { TimeManagementController } from './controllers/time-management.controller';
+import { TimeManagementService } from './services/time-management.service';
 import { MongooseModule } from '@nestjs/mongoose';
 import { NotificationLogSchema, NotificationLog } from './models/notification-log.schema';
 import { AttendanceCorrectionRequestSchema, AttendanceCorrectionRequest } from './models/attendance-correction-request.schema';

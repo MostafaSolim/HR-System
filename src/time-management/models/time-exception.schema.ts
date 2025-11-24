@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import { Schema, Prop, SchemaFactory } from "@nestjs/mongoose";
 import { HydratedDocument } from "mongoose";
-import { TimeExceptionType, TimeExceptionStatus } from "./enums/index";
+import { TimeExceptionType, TimeExceptionStatus } from "../enums";
 
 export type TimeExceptionDocument = HydratedDocument<TimeException>;
 
@@ -24,6 +24,4 @@ export class TimeException{
 
     @Prop()
     reason?: string;
-}
-
-export const TimeExceptionSchema = SchemaFactory.createForClass(TimeException);
+} export const TimeExceptionSchema = SchemaFactory.createForClass(TimeException);

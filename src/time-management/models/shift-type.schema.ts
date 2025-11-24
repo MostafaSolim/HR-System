@@ -11,6 +11,4 @@ export class ShiftType {
 
     @Prop({default: true})
     active: boolean;
-}
-
-export const ShiftTypeSchema = SchemaFactory.createForClass(ShiftType);
+} export const ShiftTypeSchema = SchemaFactory.createForClass(ShiftType);

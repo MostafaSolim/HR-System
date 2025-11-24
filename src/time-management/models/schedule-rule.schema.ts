@@ -13,6 +13,4 @@ export class ScheduleRule{
 
     @Prop({default: true})
     active: boolean;
-}
-
-export const ScheduleRuleSchema = SchemaFactory.createForClass(ScheduleRule);
+} export const ScheduleRuleSchema = SchemaFactory.createForClass(ScheduleRule);

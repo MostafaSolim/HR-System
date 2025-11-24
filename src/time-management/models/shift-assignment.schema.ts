@@ -1,7 +1,7 @@
 import { SchemaFactory, Schema, Prop } from "@nestjs/mongoose";
 import { Types } from "mongoose";
 import { HydratedDocument } from "mongoose";
-import { ShiftAssignmentStatus } from "./enums/index";
+import { ShiftAssignmentStatus } from "./enums";
 
 export type ShiftAssignmentDocument = HydratedDocument<ShiftAssignment>;
 
@@ -30,6 +30,4 @@ export class ShiftAssignment{
 
     @Prop({enum: ShiftAssignmentStatus, default: ShiftAssignmentStatus.PENDING})
     status: ShiftAssignmentStatus;
-}
-
-export const ShiftAssignmentSchema = SchemaFactory.createForClass(ShiftAssignment);
+} export const ShiftAssignmentSchema = SchemaFactory.createForClass(ShiftAssignment);

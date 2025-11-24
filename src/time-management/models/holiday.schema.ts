@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
-import { HolidayType } from './enums/index';
+import { HolidayType } from './enums';
 
 export type HolidayDocument = HydratedDocument<Holiday>;
 
@@ -20,7 +20,4 @@ export class Holiday {
 
   @Prop({ default: true })
   active: boolean;
-}
-
-export const HolidaySchema = SchemaFactory.createForClass(Holiday);
-
+} export const HolidaySchema = SchemaFactory.createForClass(Holiday);

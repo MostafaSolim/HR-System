@@ -1,7 +1,7 @@
 import { SchemaFactory, Schema, Prop} from "@nestjs/mongoose";
 import { Types } from "mongoose";
 import { HydratedDocument } from "mongoose";
-import { PunchPolicy } from "./enums/index";
+import { PunchPolicy } from "./enums";
 
 export type ShiftDocument = HydratedDocument<Shift>;
 
@@ -33,6 +33,4 @@ export class Shift{
 
     @Prop({ default: true })
     active: boolean;
-}
-
-export const ShiftSchema = SchemaFactory.createForClass(Shift)
+} export const ShiftSchema = SchemaFactory.createForClass(Shift)

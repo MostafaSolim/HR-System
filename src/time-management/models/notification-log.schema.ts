@@ -14,6 +14,4 @@ export class NotificationLog {
 
     @Prop()
     message?: string;
-}
-
-export const NotificationLogSchema = SchemaFactory.createForClass(NotificationLog);
+} export const NotificationLogSchema = SchemaFactory.createForClass(NotificationLog);

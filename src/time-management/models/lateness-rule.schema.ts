@@ -19,6 +19,4 @@ export class LatenessRule{
 
     @Prop({default: true})
     active: boolean;
-}
-
-export const latenessRuleSchema = SchemaFactory.createForClass(LatenessRule);
+} export const latenessRuleSchema = SchemaFactory.createForClass(LatenessRule);
