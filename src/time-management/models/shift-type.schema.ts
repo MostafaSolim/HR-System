@@ -1,5 +1,4 @@
 import { Schema, Prop, SchemaFactory } from "@nestjs/mongoose";
-
 import { HydratedDocument } from "mongoose";
 
 export type ShiftTypeDocument = HydratedDocument<ShiftType>;
