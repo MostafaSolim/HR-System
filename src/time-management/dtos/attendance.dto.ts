@@ -1,6 +1,7 @@
 import { HolidayType, PunchPolicy } from '../models/enums';
 import { IsBoolean, IsDateString, IsEnum, IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateAttendanceDto {
   @IsString()
@@ -42,26 +43,54 @@ export class CreateAttendanceDto {
 export class UpdateAttendanceDTO extends PartialType(CreateAttendanceDto) {}
 
 export class CreateHolidayDTO {
+  @ApiProperty()
   @IsEnum(HolidayType)
   type: HolidayType;
 
+  @ApiProperty()
   @IsDateString()
   startDate: string;
 
+  @ApiProperty()
   @IsOptional()
   @IsDateString()
   endDate?: string;
 
+  @ApiProperty()
   @IsOptional()
   @IsString()
   name?: string;
 
+  @ApiProperty()
   @IsOptional()
   @IsBoolean()
   active?: boolean;
 }
 
-export class UpdateHolidayDTO extends PartialType(CreateHolidayDTO) {}
+export class UpdateHolidayDTO {
+  @ApiProperty()
+  @IsEnum(HolidayType)
+  type: HolidayType;
+
+  @ApiProperty()
+  @IsDateString()
+  startDate: string;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
 
 export class HolidayDto {
   @IsEnum(HolidayType)
