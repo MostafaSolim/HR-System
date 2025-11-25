@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { MongooseModule } from '@nestjs/mongoose';
+import { SignOptions } from 'jsonwebtoken';
 import * as dotenv from 'dotenv';
 
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { EmployeeProfileModule } from '../employee-profile/employee-profile.module';
+import { AuthUser, AuthUserSchema } from './models/auth-user.schema';
 
 dotenv.config();
 
@@ -12,11 +14,11 @@ dotenv.config();
   controllers: [AuthController],
   providers: [AuthService],
   imports: [
-    EmployeeProfileModule,
+    MongooseModule.forFeature([{ name: AuthUser.name, schema: AuthUserSchema }]),
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN },
+      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN ?? '1h' } as SignOptions,
     }),
     ],
 })

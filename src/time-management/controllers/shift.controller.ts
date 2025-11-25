@@ -65,9 +65,12 @@ export class ShiftController {
     
   @Public()
   @Get('shifts')
-  async getAllShifts(): Promise<ShiftDTO> {
-    return await this.shiftService.getAllShifts();
-  }
+  async getAllShifts(): Promise<ShiftDTO[]> {
+  const shifts = await this.shiftService.getAllShifts();
+  return shifts.map(s => new ShiftDTO(s)); // convert documents → DTOs
+}
+
+  
   
   @ShiftManagers()
   @UseGuards(AuthGuard, authorizationGaurd)
@@ -103,9 +106,13 @@ export class ShiftController {
   @ShiftManagers()
   @UseGuards(AuthGuard, authorizationGaurd)
   @Put('shifts/:id')
-  async updateShift(@Param('id') id: string, @Body() dto: UpdateShiftDto,): Promise<ShiftDocument> {
+  async updateShift(
+    @Param('id') id: string,
+  @Body() dto: UpdateShiftDto,
+  ): Promise<ShiftDocument | null> {
     return await this.shiftService.updateShift(id, dto);
   }
+
 
   @ShiftManagers()    
   @UseGuards(AuthGuard, authorizationGaurd)

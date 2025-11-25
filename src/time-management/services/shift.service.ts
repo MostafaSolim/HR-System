@@ -17,8 +17,8 @@ export class ShiftService {
     ) {}
 
     async getAllShifts(): Promise<ShiftDocument[]> {
-        return this.shiftModel.find();
-    }
+        return this.shiftModel.find().exec();
+    }      
 
     async getShift(id: string): Promise<ShiftDocument | null> {
         if (!mongoose.Types.ObjectId.isValid(id)) return null;
@@ -50,8 +50,8 @@ export class ShiftService {
     }
 
     async updateShift(id: string, dto: UpdateShiftDto): Promise<ShiftDocument | null> {
-        return this.shiftModel.findByIdAndUpdate(id, dto, { new: true });
-    }
+        return this.shiftModel.findByIdAndUpdate(id, dto, { new: true }).exec();
+      }      
 
     async deleteShift(id: string): Promise<boolean> {
         if (!mongoose.Types.ObjectId.isValid(id))

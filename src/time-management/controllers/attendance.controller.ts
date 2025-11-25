@@ -8,6 +8,7 @@ import { AuthGuard } from '../../auth/guards/authentication.guard';
 import { authorizationGaurd } from '../../auth/guards/authorization.gaurd';
 import { SystemRole } from '../../employee-profile/enums/employee-profile.enums';
 import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
+import { AttendanceService } from '../services/attendance.service';
 
 /*
 attendance correction
@@ -34,10 +35,6 @@ Holiday master list created; integrated into shift and attendance checks.
 export class AttendanceController {
     constructor(private readonly attendanceService: AttendanceService) {}
 
-    @ShiftManagers()
-    @UseGuards(authorizationGaurd,AuthGuard)
-    @Post('Holiday')
-
     // =====================================================
     //       Holidays please do not forget!!!!!!
     // =====================================================
@@ -54,10 +51,16 @@ export class AttendanceController {
         return await this.attendanceService.createHoliday(holidayData);
     }
 
-    @Roles(SystemRole.HR_ADMIN, SystemRole.HR_MANAGER)
-    @UseGuards(AuthGuard, authorizationGaurd)
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd,AuthGuard)
     @Put('holidays/:id')
-    async updateHoliday(@Body() holidayData: UpdateHolidayDTO): Promise<HolidayDocument> {
-      return await this.attendanceService.updateHoliday(holidayData);
+    async updateHoliday(
+    @Param('id') id: string,
+    @Body() holidayData: UpdateHolidayDTO
+    ): Promise<HolidayDocument | null> {
+        return await this.attendanceService.updateHoliday(id, holidayData);
     }
+
+
+
 }

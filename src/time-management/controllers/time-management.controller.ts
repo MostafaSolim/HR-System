@@ -1,40 +1,36 @@
-import { Controller, Get, Req, Post, Put, Delete, Param } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body } from '@nestjs/common';
 import { TimeManagementService } from '../services/time-management.service';
-import { ShiftDTO } from '../dtos/shiftListItemDTO.dto';
-import { CreateShiftDto } from '../dtos/shift.dto';
-import { ShiftDocument,Shift } from '../models/shift.schema';
+import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
 
 @Controller('time-management')
 export class TimeManagementController {
-    constructor(private readonly TimeManagementService: TimeManagementService) {}
+  constructor(private readonly timeManagementService: TimeManagementService) {}
 
-    @Get()
-    async getHolidayById(){
-        let r = await this.TimeManagementService.findAll();
-        return r;
-    }
+  @Get()
+  async getHolidays() {
+    return await this.timeManagementService.getHolidays();
+  }
 
-    @Get('id')
-    async getHolidays(){
-        const deletedHoliday = await this.TimeManagementService.findById(id);
-        return deletedHoliday;
-    }
+  @Get(':id')
+  async getHolidayById(@Param('id') id: string) {
+    return await this.timeManagementService.getHolidayById(id);
+  }
 
-    @Post()
-    async createHoliday(){
-        const deletedHoliday = await this.TimeManagementService.create(id);
-        return deletedHoliday;
-    }
+  @Post()
+  async createHoliday(@Body() dto: CreateHolidayDTO) {
+    return await this.timeManagementService.createHoliday(dto);
+  }
 
-    @Put('id')
-    async updateHoliday(){
-        const deletedHoliday = await this.TimeManagementService.update(id);
-        return deletedHoliday;
-    }
+  @Put(':id')
+  async updateHoliday(
+    @Param('id') id: string,
+    @Body() dto: UpdateHolidayDTO,
+  ) {
+    return await this.timeManagementService.updateHoliday(id, dto);
+  }
 
-    @Delete('id')
-    async deleteHoliday(){
-        const deletedHoliday = await this.TimeManagementService.delete(id);
-        return deletedHoliday;
-    }
+  @Delete(':id')
+  async deleteHoliday(@Param('id') id: string) {
+    return await this.timeManagementService.deleteHoliday(id);
+  }
 }

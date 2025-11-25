@@ -21,5 +21,5 @@ export class RegisterRequestDto {
   password: string
 
   @IsString()
-  role: string = "student"
+  role: string = "employee"
 }
