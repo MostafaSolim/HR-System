@@ -58,4 +58,30 @@ export class AuthService {
       payload,
     };
   }
+
+  async ensureAdminUser(options?: {
+    email?: string;
+    password?: string;
+    role?: string;
+  }) {
+    const email = options?.email ?? 'hradmin@example.com';
+    const password = options?.password ?? 'ChangeMe123!';
+    const role = options?.role ?? 'HR_ADMIN';
+
+    const existing = await this.authUserModel.findOne({ email });
+    if (existing) {
+      return;
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await this.authUserModel.create({
+      email,
+      password: hashedPassword,
+      name: 'Default HR Admin',
+      role,
+    });
+    console.warn(
+      `[Auth] Seeded default admin user (${email}) with role ${role}. Please change the password immediately.`,
+    );
+  }
 }

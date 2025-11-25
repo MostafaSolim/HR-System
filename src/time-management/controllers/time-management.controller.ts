@@ -6,22 +6,22 @@ import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
 export class TimeManagementController {
   constructor(private readonly timeManagementService: TimeManagementService) {}
 
-  @Get()
+  @Get('/holidays')
   async getHolidays() {
     return await this.timeManagementService.getHolidays();
   }
 
-  @Get(':id')
+  @Get('/holidays/:id')
   async getHolidayById(@Param('id') id: string) {
     return await this.timeManagementService.getHolidayById(id);
   }
 
-  @Post()
+  @Post('/holidays')
   async createHoliday(@Body() dto: CreateHolidayDTO) {
     return await this.timeManagementService.createHoliday(dto);
   }
 
-  @Put(':id')
+  @Put('/holidays/:id')
   async updateHoliday(
     @Param('id') id: string,
     @Body() dto: UpdateHolidayDTO,
@@ -29,7 +29,7 @@ export class TimeManagementController {
     return await this.timeManagementService.updateHoliday(id, dto);
   }
 
-  @Delete(':id')
+  @Delete('/holidays/:id')
   async deleteHoliday(@Param('id') id: string) {
     return await this.timeManagementService.deleteHoliday(id);
   }

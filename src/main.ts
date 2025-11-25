@@ -11,6 +11,7 @@ bootstrap();
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AuthService } from './auth/auth.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -51,6 +52,13 @@ async function bootstrap() {
   swaggerPaths.forEach((path) =>
     SwaggerModule.setup(path, app, document, swaggerUiAssets),
   );
+
+  const authService = app.get(AuthService);
+  await authService.ensureAdminUser({
+    email: process.env.DEFAULT_ADMIN_EMAIL,
+    password: process.env.DEFAULT_ADMIN_PASSWORD,
+    role: process.env.DEFAULT_ADMIN_ROLE,
+  });
 
   await app.listen(process.env.PORT ? Number(process.env.PORT) : 3000);
 }
