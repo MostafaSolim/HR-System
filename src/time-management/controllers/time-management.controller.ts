@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards, NotFoundException } from '@nestjs/common';
 import { TimeManagementService } from '../services/time-management.service';
 import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
 import { authorizationGaurd } from '../../auth/guards/authorization.gaurd';
@@ -42,7 +42,7 @@ export class TimeManagementController {
   }
 
   @Public()
-  @Get()
+  @Get('/shifts')
   async getAllShifts(): Promise<ShiftDTO[]> {
   const shifts = await this.timeManagementService.getAllShifts();
     return shifts.map(s => new ShiftDTO(s)); // convert documents → DTOs
@@ -50,7 +50,7 @@ export class TimeManagementController {
 
   @ShiftManagers()
   @UseGuards(AuthGuard, authorizationGaurd)
-  @Get(':id')
+  @Get('/shifts/:id')
   async getShift(@Param('id') id: string) {
     return await this.timeManagementService.getShift(id);
   }
@@ -62,19 +62,9 @@ export class TimeManagementController {
     return await this.timeManagementService.getShiftsByShiftType(type);
   }
   
-  @Get('shifts/expiring')
-  async getAlmostExpiredShifts() {
-    return await this.timeManagementService.getAlmostExpiredShifts(new Date());
-  }
-
-  @Get('shifts/expired')
-  async getAllExpiredShifts() {
-    return await this.timeManagementService.getAllExpiredShifts();
-  }
-  
   @ShiftManagers()
   @UseGuards(AuthGuard, authorizationGaurd)
-  @Post('shifts')
+  @Post('/shifts')
   async createShift(@Body() dto: CreateShiftDto): Promise<ShiftDocument> {
     return await this.timeManagementService.createShift(dto);
   }
@@ -95,5 +85,110 @@ export class TimeManagementController {
   @Delete('shifts/:id')
   async deleteShift(@Param('id') id: string) {
     return await this.timeManagementService.deleteShift(id);
+  }
+
+  @Get('shifts/expiring')
+  async getAlmostExpiredShifts() {
+    return await this.timeManagementService.getAlmostExpiredShifts(new Date());
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd,AuthGuard)
+  @Get('shifts/expired')
+  async getAllExpiredShifts() {
+    return await this.timeManagementService.getAllExpiredShifts();
+  }
+
+  //As a System Admin/HR Admin
+  // I want to assign shifts to employees (individually, by department, or by position)
+  // and manage their statuses (Approved, Cancelled, Expired, etc.) so that work schedules are properly maintained and updated.
+  
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Get('/shift-assignments/employee/:id')
+  async getShiftByEmployee(@Param('id') id:string){
+    return await this.timeManagementService.getShiftByEmployee(id);
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Get('/shift-assignments/position/:id')
+  async getShiftByPosition(@Param('id') id:string){
+    return await this.timeManagementService.getShiftByPosition(id);
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Get('/shift-assignments/department/:id')
+  async getShiftByDepartment(@Param('id') id:string){
+    return await this.timeManagementService.getShiftByDepartment(id);
+  }
+
+  //
+  //
+  //
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Put('/shift-assignments/employee/:id')
+  async updateShiftByEmployee(@Param('id') id:string){
+    return await this.timeManagementService.updateShiftByEmployee(id);
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Put('/shift-assignments/position/:id')
+  async updateShiftByPosition(@Param('id') id:string){
+    return await this.timeManagementService.updateShiftByPosition(id);
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Put('/shift-assignments/department/:id')
+  async updateShiftByDepartment(@Param('id') id:string){
+    return await this.timeManagementService.updateShiftByDepartment(id);
+  }
+
+  //
+  //
+  //
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Delete('/shift-assignments/employee/:id')
+  async deleteShiftByEmployee(@Param('id') id:string){
+    return await this.timeManagementService.deleteShiftByEmployee(id);
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Delete('/shift-assignments/position/:id')
+  async deleteShiftByPosition(@Param('id') id:string){
+    return await this.timeManagementService.deleteShiftByPosition(id);
+  }
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Delete('/shift-assignments/department/:id')
+  async deleteShiftByDepartment(@Param('id') id:string){
+    return await this.timeManagementService.deleteShiftByDepartment(id);
+  }
+
+  //
+  //
+  //
+
+  @ShiftManagers()
+  @UseGuards(authorizationGaurd, AuthGuard)
+  @Delete('/shifts/-assignments/:id')
+  async deleteShiftAssignment(@Param('id') id: string) {
+  if (!Types.ObjectId.isValid(id)) {
+    throw new Error('Invalid assignment ID');
+  }
+  const deleted = await this.timeManagementService.deleteShiftAssignment(id);
+  if (!deleted) {
+    throw new NotFoundException(`ShiftAssignment with id ${id} not found`);
+  }
+  return { success: true, message: 'ShiftAssignment deleted' };
   }
 }

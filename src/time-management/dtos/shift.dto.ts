@@ -1,6 +1,7 @@
-import { PunchPolicy } from '../models/enums';
+import { PunchPolicy, ShiftAssignmentStatus } from '../models/enums';
 import {
   IsBoolean,
+  isDate,
   IsDateString,
   IsEnum,
   IsMongoId,
@@ -8,9 +9,11 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsDate,
+  isEnum,
 } from 'class-validator';
-import { PartialType } from '@nestjs/mapped-types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Types } from 'mongoose';
 
 export class CreateShiftDto {
   @ApiProperty({ description: 'Shift name' })
@@ -102,4 +105,44 @@ export class UpdateShiftDto {
   @IsBoolean()
   @IsOptional()
   active?: boolean;
+}
+export class UpdateShiftAssignmentDto {
+  @ApiPropertyOptional({ description: 'Employee ID' })
+  @IsMongoId()
+  @IsOptional()
+  employeeId?: string;
+
+  @ApiPropertyOptional({ description: 'Department ID' })
+  @IsMongoId()
+  @IsOptional()
+  departmentId?: string;
+
+  @ApiPropertyOptional({ description: 'Position ID' })
+  @IsMongoId()
+  @IsOptional()
+  positionId?: string;
+
+  @ApiPropertyOptional({ description: 'Shift ID' })
+  @IsMongoId()
+  @IsOptional()
+  shiftId?: string;
+
+  @ApiPropertyOptional({ description: 'Shift ID' })
+  @IsMongoId()
+  @IsOptional()
+  ruleId?: string;
+
+  @ApiProperty()
+  @IsDate()
+  startDate: Date;
+
+  @ApiProperty()
+  @IsDate()
+  @IsOptional()
+  endDate?: Date;
+
+  @ApiProperty()
+  @IsEnum(ShiftAssignmentStatus)
+  @IsOptional()
+  status: ShiftAssignmentStatus;
 }

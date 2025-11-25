@@ -1,16 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import mongoose, { Model } from 'mongoose';
+import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from '../models/holiday.schema';
 import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
 import { CreateShiftDto, UpdateShiftDto } from '../dtos/shift.dto';
 import { Shift, ShiftDocument } from '../models/shift.schema';
+import { ShiftAssignment, ShiftAssignmentDocument } from '../models/shift-assignment.schema';
 
 @Injectable()
 export class TimeManagementService {
   constructor(
     @InjectModel(Holiday.name) private holidayModel: Model<HolidayDocument>,
     @InjectModel(Shift.name) private readonly shiftModel: Model<ShiftDocument>,
+    @InjectModel(ShiftAssignment.name) private readonly shiftAssignmentModel: Model<ShiftAssignmentDocument>,
   ) {}
 
   async getHolidayById(id: string): Promise<Holiday> {
@@ -104,4 +106,94 @@ export class TimeManagementService {
     const newHoliday = new this.holidayModel(data);
     return newHoliday.save();
   }
+
+  // ===========================================
+  //          shift assignment w keda
+  // ===========================================
+
+  async getShiftByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
+    return this.shiftAssignmentModel
+      .find({ departmentId: new Types.ObjectId(d) })
+      .populate('shiftId');
+  }  
+  
+  async getShiftByEmployee(employeeId: string): Promise<ShiftAssignmentDocument[]> {
+    return this.shiftAssignmentModel
+      .find({ employeeId: new Types.ObjectId(employeeId) })
+      .populate('shiftId');
+  }  
+
+  async getShiftByPosition(p: string): Promise<ShiftAssignmentDocument[]> {
+    return this.shiftAssignmentModel
+      .find({ positionId: new Types.ObjectId(p) })
+      .populate('shiftId');
+  }
+  
+  //
+  //
+  //
+
+  async createShift(dto: CreateShiftDto): Promise<ShiftDocument> {
+    const newShift = new this.shiftModel(dto);
+    return newShift.save();
+  }
+
+  //
+  //
+  //
+
+  async updateShiftByDepartment(id: string): Promise<ShiftAssignment[]> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new Error('Invalid department ID');
+    }
+  
+    return this.shiftAssignmentModel.find({ departmentId: new Types.ObjectId(id) });
+  }
+  
+  async updateShiftByEmployee(id: string): Promise<ShiftAssignment[]> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new Error('Invalid employee ID');
+    }
+  
+    return this.shiftAssignmentModel.find({ employeeId: new Types.ObjectId(id) });
+  }
+
+  async updateShiftByPosition(id: string): Promise<ShiftAssignment[]> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new Error('Invalid position ID');
+    }
+  
+    return this.shiftAssignmentModel.find({ positionId: new Types.ObjectId(id) });
+  }
+
+  //
+  //
+  //
+
+  async deleteShiftByDepartment(id: string): Promise<ShiftAssignment[]> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new Error('Invalid department ID');
+    }
+  
+    const result = await this.shiftAssignmentModel.findByIdAndDelete(id);
+    return !!result;
+  }
+  
+  async deleteShiftByEmployee(id: string): Promise<ShiftAssignment[]> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new Error('Invalid employee ID');
+    }
+  
+    return this.shiftAssignmentModel.find({ employeeId: new Types.ObjectId(id) });
+  }
+
+  async deleteShiftByPosition(id: string): Promise<ShiftAssignment[]> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new Error('Invalid position ID');
+    }
+  
+    return this.shiftAssignmentModel.find({ positionId: new Types.ObjectId(id) });
+  }
+
+
 }
