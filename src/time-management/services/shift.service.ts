@@ -2,86 +2,84 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model } from 'mongoose';
 
-import { ShiftDocument,Shift } from '../models/shift.schema';
+import { Shift, ShiftDocument } from '../models/shift.schema';
+import { CreateShiftDto, UpdateShiftDto } from '../dtos/shift.dto';
 
-import { UpdateShiftDto } from '../dtos/shift.dto';
-import { ShiftDTO } from '../dtos/shiftListItemDTO.dto';
-import { CreateShiftDto } from '../dtos/shift.dto';
-
-/*
-As a System Admin/HR Admin,
-I want to assign shifts to employees (individually, by department, or by position)
-and manage their statuses (Approved, Cancelled, Expired, etc.)
-
-As an HR Manager/System Admin,
-I want to define and configure shift types (Normal, Split, Overnight, Rotational, etc.)
-and their corresponding names so that different work arrangements are supported consistently.
-
-Shifts must be assigned per employee for a defined term and hold statuses
-(Approved, Cancelled, Entered, Expired, Postponed, Rejected, Submitted).
-
-Shift schedules must be assignable by Department, Position, or Individual.
-
-As a System Admin/HR Admin,
-I want to define national holidays, organizational holidays, and weekly rest days
-so that no shifts or attendance penalties are applied during those times.
-
-Shift Configuration & Types Defines and configures standard shift types (Normal, Split, Overnight, Rotational) and naming templates that will be used across the organization.
-
-Shift templates are created and stored for use in scheduling; foundational data for later attendance tracking.
-
-Shift Assignment Management Assigns configured shifts to employees (individually, by department, or position).
-Updates shift statuses (Approved, Cancelled, Expired).
-
-Employee schedules generated; valid shift assignments created for attendance validation.
-
-Shift Expiry Notification & Renewal Sends notifications when a shift assignment nears expiry,
-prompting renewal or reassignment.
-Alerts generated for HR; expiring shifts either renewed or archived.
-*/
+import { Holiday, HolidayDocument } from '../models/holiday.schema';
+import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
 
 @Injectable()
 export class ShiftService {
     constructor(
-        @InjectModel(Shift.name) private Shift: mongoose.Model<ShiftDocument>
-    ) { }
+        @InjectModel(Shift.name) private readonly shiftModel: Model<ShiftDocument>,
+        @InjectModel(Holiday.name) private readonly holidayModel: Model<HolidayDocument>,
+        
+    ) {}
 
     async getAllShifts(): Promise<ShiftDocument[]> {
-        return this.Shift.find();
+        return this.shiftModel.find();
     }
 
     async getShift(id: string): Promise<ShiftDocument | null> {
-        if (!mongoose.Types.ObjectId.isValid(id))
-            return null;
-        return this.Shift.findById(id);
+        if (!mongoose.Types.ObjectId.isValid(id)) return null;
+        return this.shiftModel.findById(id);
     }
 
     async getShiftsByShiftType(shiftTypeId: string): Promise<ShiftDocument[]> {
-        return this.Shift.find({ shiftType: shiftTypeId });
+        return this.shiftModel.find({ shiftType: shiftTypeId });
     }
 
     async getAlmostExpiredShifts(beforeDate: Date): Promise<ShiftDocument[]> {
-        return this.Shift.find({
+        return this.shiftModel.find({
             endDate: { $lte: beforeDate },
             status: { $ne: 'Expired' },
         });
     }
 
-    async getAllExpiredShifts(): Promise<ShiftDocument> {
+    async getAllExpiredShifts(): Promise<ShiftDocument[]> {
         const today = new Date();
-        return this.Shift.find({
+        return this.shiftModel.find({
             endDate: { $lt: today },
             status: 'Expired',
         });
     }
 
     async createShift(dto: CreateShiftDto): Promise<ShiftDocument> {
-        const newShift = new this.Shift(dto);
-        const n = await newShift.save();
-        return n;
+        const newShift = new this.shiftModel(dto);
+        return newShift.save();
     }
 
-    async updateShift(id: string, dto: UpdateShiftDto): Promise<ShiftDTO | null> {
-        return this.Shift.findByIdAndUpdate(id, dto, { new: true });
+    async updateShift(id: string, dto: UpdateShiftDto): Promise<ShiftDocument | null> {
+        return this.shiftModel.findByIdAndUpdate(id, dto, { new: true });
+    }
+
+    async deleteShift(id: string): Promise<boolean> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            return false;
+        const result = await this.shiftModel.findByIdAndDelete(id);
+        return !!result;
+    }
+
+    async isHoliday(date: Date): Promise<boolean> {
+        const holiday = await this.holidayModel.findOne({
+            startDate: { $lte: date },
+            $or: [
+                { endDate: { $gte: date } },
+                { endDate: null }
+            ]
+        });
+
+        return !!holiday;
+    }
+
+    async createHoliday(data: CreateHolidayDTO): Promise<HolidayDocument> {
+        const newHoliday = new this.holidayModel(data);
+        return newHoliday.save();
+    }
+
+    async updateHoliday(id: string, data: UpdateHolidayDTO): Promise<HolidayDocument | null> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            return null;
+        return this.holidayModel.findByIdAndUpdate(id, data, { new: true });
     }
 }

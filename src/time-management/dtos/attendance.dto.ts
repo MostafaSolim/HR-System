@@ -46,7 +46,7 @@ export class CreateHolidayDTO {
   type: HolidayType;
 
   @IsDateString()
-  startDate: string; // Dates are typically sent as ISO strings
+  startDate: string;
 
   @IsOptional()
   @IsDateString()
@@ -61,14 +61,14 @@ export class CreateHolidayDTO {
   active?: boolean;
 }
 
-export class UpdateHolidayDTO {
-  @IsOptional()
-  @IsEnum(HolidayType)
-  type?: HolidayType;
+export class UpdateHolidayDTO extends PartialType(CreateHolidayDTO) {}
 
-  @IsOptional()
+export class HolidayDto {
+  @IsEnum(HolidayType)
+  type: HolidayType;
+
   @IsDateString()
-  startDate?: string;
+  startDate: string;
 
   @IsOptional()
   @IsDateString()

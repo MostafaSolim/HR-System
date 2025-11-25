@@ -1,18 +1,13 @@
 import {Controller, Get, Req, Post, Put, Delete, Param, Body, UseGuards,} from '@nestjs/common';
-  
-import { ShiftService } from '../services/shift.service';
-import { ShiftDTO } from '../dtos/shiftListItemDTO.dto';
-import { CreateShiftDto, UpdateShiftDto } from '../dtos/shift.dto';
+
 import { HolidayDocument } from '../models/holiday.schema';
 
-import { Roles } from '../../auth/decorators/roles.decorator';
+import { Roles, ShiftManagers } from '../../auth/decorators/roles.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
 import { AuthGuard } from '../../auth/guards/authentication.guard';
 import { authorizationGaurd } from '../../auth/guards/authorization.gaurd';
 import { SystemRole } from '../../employee-profile/enums/employee-profile.enums';
-import { HolidayService } from '../services/holiday.service';
-import { CreateHolidayDTO } from '../dtos/attendance.dto';
-
+import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
 
 /*
 attendance correction
@@ -37,18 +32,32 @@ Holiday master list created; integrated into shift and attendance checks.
 
 @Controller('time-management')
 export class AttendanceController {
-    constructor(private readonly holidayService: HolidayService) {}
+    constructor(private readonly attendanceService: AttendanceService) {}
 
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd,AuthGuard)
+    @Post('Holiday')
+
+    // =====================================================
+    //       Holidays please do not forget!!!!!!
+    // =====================================================
     @Public()
-    @Get('is-holiday/:date')
+    @Get('holidays/is-holiday/:date')
     async check(@Param('date') date: string) {
-        return this.holidayService.isHoliday(new Date(date));
+        return this.attendanceService.isHoliday(new Date(date));
+    }
+    
+    @ShiftManagers()
+    @UseGuards(AuthGuard, authorizationGaurd)
+    @Post('holidays')
+    async createHoliday(@Body() holidayData: CreateHolidayDTO): Promise<HolidayDocument> {
+        return await this.attendanceService.createHoliday(holidayData);
     }
 
     @Roles(SystemRole.HR_ADMIN, SystemRole.HR_MANAGER)
     @UseGuards(AuthGuard, authorizationGaurd)
-    @Post()
-    async createHoliday(@Body() holidayData: CreateHolidayDTO): Promise<HolidayDocument> {
-        return await this.holidayService.create(holidayData);
+    @Put('holidays/:id')
+    async updateHoliday(@Body() holidayData: UpdateHolidayDTO): Promise<HolidayDocument> {
+      return await this.attendanceService.updateHoliday(holidayData);
     }
 }
