@@ -34,7 +34,23 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup(process.env.SWAGGER_PATH ?? 'api', app, document);
+  const primaryPath = process.env.SWAGGER_PATH ?? 'api';
+  const swaggerPaths = new Set([primaryPath, 'api-docs']);
+  const swaggerUiAssets = {
+    customCssUrl: 'https://unpkg.com/swagger-ui-dist@5/swagger-ui.css',
+    customJs: [
+      'https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js',
+      'https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js',
+    ],
+    swaggerOptions: {
+      persistAuthorization: true,
+      displayRequestDuration: true,
+    },
+    customSiteTitle: 'HR System API Docs',
+  };
+  swaggerPaths.forEach((path) =>
+    SwaggerModule.setup(path, app, document, swaggerUiAssets),
+  );
 
   await app.listen(process.env.PORT ? Number(process.env.PORT) : 3000);
 }
