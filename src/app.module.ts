@@ -15,7 +15,7 @@ import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
-    MongooseModule.forRoot(process.env.MONGO_URI ?? 'mongodb://localhost/hr-system'),
+      MongooseModule.forRoot(process.env.MONGO_URI || 'mongodb://localhost:27017/hrSystem'),
     TimeManagementModule,
     RecruitmentModule,
     LeavesModule,

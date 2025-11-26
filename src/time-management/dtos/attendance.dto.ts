@@ -43,7 +43,7 @@ export class CreateAttendanceDto {
 export class UpdateAttendanceDTO extends PartialType(CreateAttendanceDto) {}
 
 export class CreateHolidayDTO {
-  @ApiProperty()
+  @ApiProperty({example: 'ORGANIZATIONAL'})
   @IsEnum(HolidayType)
   type: HolidayType;
 
