@@ -1,4 +1,3 @@
-// src/employee-profile/employee-profile.service.ts
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -14,7 +13,7 @@ export class EmployeeProfileService {
   async findByEmail(email: string): Promise<EmployeeProfileDocument | null> {
     if (!email) return null;
     return this.employeeModel.findOne({ workEmail: email }).exec();
-  }  
+  }
 
   async create(dto: CreateEmployeeProfileDto): Promise<EmployeeProfileDocument> {
     const existing = await this.employeeModel.findOne({ email: dto.workEmail });

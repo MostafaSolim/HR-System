@@ -34,7 +34,7 @@ export class AuthService {
     await this.authUserModel.create({
       ...user,
       password: hashedPassword,
-      role: user.role ?? 'employee',
+      role: user.role ?? 'Employee',
     });
 
     return 'registered successfully';
