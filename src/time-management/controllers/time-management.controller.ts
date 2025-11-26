@@ -6,13 +6,14 @@ import { AuthGuard } from '../../auth/guards/authentication.guard';
 import { Roles, ShiftManagers } from '../../auth/decorators/roles.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
 import { ShiftDocument } from '../models/shift.schema';
-import { CreateShiftDto, UpdateShiftDto } from '../dtos/shift.dto';
+import { CreateShiftDto, UpdateShiftDto, UpdateShiftTypeDto } from '../dtos/shift.dto';
 import { ShiftDTO } from '../dtos/shiftListItemDTO.dto';
 import { ShiftAssignmentDocument } from '../models/shift-assignment.schema';
 import { CreateShiftAssignmentDtoDepartment, CreateShiftAssignmentDtoEmployee, CreateShiftAssignmentDtoPosition, UpdateShiftAssignmentDtoDepartment, UpdateShiftAssignmentDtoEmployee, UpdateShiftAssignmentDtoPosition } from '../dtos/shiftassignment.dto';
 import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
 import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.dto';
 import { SystemRole } from '../../employee-profile/enums/employee-profile.enums';
+import { ShiftTypeDocument } from '../models/shift-type.schema';
 
 @Controller('time-management')
 export class TimeManagementController {
@@ -47,6 +48,10 @@ export class TimeManagementController {
     async deleteHoliday(@Param('id') id: string) {
         return await this.timeManagementService.deleteHoliday(id);
     }
+
+    //
+    //
+    //
 
     @Public()
     @Get('/shifts')
@@ -105,6 +110,47 @@ export class TimeManagementController {
     async getAllExpiredShifts() {
         return await this.timeManagementService.getAllExpiredShifts();
     }
+
+    //
+    //
+    //
+
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd, AuthGuard)
+    @Get('/shift-type')
+    async getAllShiftTypes() {
+        return await this.timeManagementService.getAllShiftTypes();
+    }
+
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd, AuthGuard)
+    @Get('/shift-type/:id')
+    async getShiftType(@Param('id') id:string,@Body()data: UpdateShiftTypeDto): Promise<ShiftTypeDocument | null> {
+        return await this.timeManagementService.getShiftType(id);
+    }
+
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd, AuthGuard)
+    @Post('/shift-type')
+    async createShiftType(@Body() dto: CreateShiftDto): Promise<ShiftTypeDocument | null> {
+        return await this.timeManagementService.createShiftType(dto);
+    }
+
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd, AuthGuard)
+    @Put('/shift-type/:id')
+    async updateShiftType(@Param('id') id:string,@Body()data: UpdateShiftTypeDto): Promise<ShiftTypeDocument | null> {
+        return await this.timeManagementService.updateShiftType(id,data);
+    }
+
+    @ShiftManagers()
+    @UseGuards(authorizationGaurd, AuthGuard)
+    @Delete('/shift-type/:id')
+    async deleteShiftType(@Param('id') id:string):Promise<ShiftTypeDocument | null> {
+        return await this.timeManagementService.deleteShiftType(id);
+    }
+
+    
 
     //As a System Admin/HR Admin
     // I want to assign shifts to employees (individually, by department, or by position)
@@ -217,27 +263,27 @@ export class TimeManagementController {
     @UseGuards(AuthGuard, authorizationGaurd)
     @Get()
     async getAllSchedule():Promise<ScheduleRuleDocument[]> {
-        return await this.timeManagementService.getAllSchedule(id)
+        return await this.timeManagementService.getAllSchedule()
     }
 
     @Roles(SystemRole.HR_MANAGER)
     @UseGuards(AuthGuard, authorizationGaurd)
     @Get('schedule/:id')
-    async getSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument> {
+    async getSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument | null> {
         return await this.timeManagementService.getSchedule(id)
     }
 
     @Roles(SystemRole.HR_MANAGER)
     @UseGuards(AuthGuard, authorizationGaurd)
     @Put('schedule/:id')
-    async updateSchedule(@Param('id') id:string,@Body()data: UpdateScheduleRuleDto):Promise<ScheduleRuleDocument> {
+    async updateSchedule(@Param('id') id:string,@Body()data: UpdateScheduleRuleDto):Promise<ScheduleRuleDocument | null> {
         return await this.timeManagementService.updateSchedule(id,data);
     }
 
     @Roles(SystemRole.HR_MANAGER)
     @UseGuards(AuthGuard, authorizationGaurd)
-    @Post()
-    async createSchedule(@Body()data: CreateScheduleRuleDto):Promise<ScheduleRuleDocument> {
+    @Post('schedule')
+    async createSchedule(@Body()data: CreateScheduleRuleDto):Promise<ScheduleRuleDocument | null> {
         const n = await this.timeManagementService.createSchedule(data);
         return n
     }
@@ -248,4 +294,16 @@ export class TimeManagementController {
     async deleteSchedule(@Param('id') id:string){
         return await this.timeManagementService.deleteSchedule(id);
     }
+
+    // As an HR Manager
+    // I want attendance and time management data synchronized with payroll and leave modules to maintain consistent records.
+
+    //As an HR or Payroll Officer
+    // I want to view and export overtime and exception attendance reports
+    // so that payroll and compliance checks are accurate.
+
+    //As a System Admin/HR Admin
+    // I want leave or time requests to escalate automatically
+    // if not reviewed before the monthly payroll cut-off date so that payroll processing is not delayed.
+
 }

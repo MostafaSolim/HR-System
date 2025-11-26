@@ -3,12 +3,13 @@ import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from '../models/holiday.schema';
 import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
-import { CreateShiftDto, UpdateShiftDto } from '../dtos/shift.dto';
+import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from '../dtos/shift.dto';
 import { Shift, ShiftDocument } from '../models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from '../models/shift-assignment.schema';
 import { CreateShiftAssignmentDtoDepartment, CreateShiftAssignmentDtoEmployee, CreateShiftAssignmentDtoPosition, UpdateShiftAssignmentDtoDepartment, UpdateShiftAssignmentDtoEmployee, UpdateShiftAssignmentDtoPosition } from '../dtos/shiftassignment.dto';
 import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.dto';
 import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
+import { ShiftTypeDocument } from '../models/shift-type.schema';
 
 @Injectable()
 export class TimeManagementService {
@@ -17,6 +18,7 @@ export class TimeManagementService {
         @InjectModel(Shift.name) private readonly shiftModel: Model<ShiftDocument>,
         @InjectModel(ShiftAssignment.name) private readonly shiftAssignmentModel: Model<ShiftAssignmentDocument>,
         @InjectModel('ScheduleRule') private readonly scheduleRuleModel: Model<ScheduleRuleDocument>,
+        @InjectModel('ShiftType') private readonly shiftTypeModel: Model<ShiftTypeDocument>,
     ) {}
 
     async getHolidayById(id: string): Promise<Holiday> {
@@ -261,5 +263,37 @@ export class TimeManagementService {
         const deleted = await this.scheduleRuleModel.findByIdAndDelete(id);
         if (!deleted) {throw new NotFoundException('Schedule not found')}
         return deleted
+    }
+
+    //
+    //
+    //
+
+    async getAllShiftTypes(): Promise<ShiftTypeDocument[]> {
+        return this.shiftTypeModel.find().exec();
+    }
+
+    async getShiftType(id:string):Promise<ShiftTypeDocument | null> {
+        if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('ShiftType with id ${id} not found');
+        const shiftType = await this.shiftTypeModel.findById(id)
+        return shiftType;
+    }
+
+    async createShiftType(data: CreateShiftTypeDto): Promise<ShiftTypeDocument | null> {
+        const bro = new this.shiftTypeModel(data);
+        return await bro.save();
+    }
+
+    async updateShiftType(id:string,data: UpdateShiftTypeDto): Promise<ShiftTypeDocument | null> {
+        if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('ShiftType with id ${id} not found');
+        const updatedShiftType = await this.shiftTypeModel.findByIdAndUpdate(id,data,{ new: true })
+        return updatedShiftType;
+    }
+
+    async deleteShiftType(id:string):Promise<ShiftTypeDocument | null> {
+        if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('ShiftType with id ${id} not found');
+        const deletedShiftType = await this .shiftTypeModel.findByIdAndDelete(id)
+        
+        return deletedShiftType;
     }
 }
