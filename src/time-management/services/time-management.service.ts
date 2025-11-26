@@ -115,7 +115,7 @@ export class TimeManagementService {
     return this.shiftAssignmentModel
       .find({ departmentId: new Types.ObjectId(d) })
       .populate('shiftId');
-  }  
+  }
   
   async getShiftByEmployee(employeeId: string): Promise<ShiftAssignmentDocument[]> {
     return this.shiftAssignmentModel
@@ -133,9 +133,8 @@ export class TimeManagementService {
   //
   //
 
-  async createShift(dto: CreateShiftDto): Promise<ShiftDocument> {
-    const newShift = new this.shiftModel(dto);
-    return newShift.save();
+  async deleteShiftByDepartment(id:string) {
+
   }
 
   //
@@ -170,14 +169,14 @@ export class TimeManagementService {
   //
   //
 
-  async deleteShiftByDepartment(id: string): Promise<ShiftAssignment[]> {
+  /*async deleteShiftByDepartment(id: string): Promise<ShiftAssignment[]> {
     if (!Types.ObjectId.isValid(id)) {
       throw new Error('Invalid department ID');
     }
   
     const result = await this.shiftAssignmentModel.findByIdAndDelete(id);
     return !!result;
-  }
+  }*/
   
   async deleteShiftByEmployee(id: string): Promise<ShiftAssignment[]> {
     if (!Types.ObjectId.isValid(id)) {

@@ -178,7 +178,7 @@ export class TimeManagementController {
   //
   //
 
-  @ShiftManagers()
+  /*@ShiftManagers()
   @UseGuards(authorizationGaurd, AuthGuard)
   @Delete('/shifts/-assignments/:id')
   async deleteShiftAssignment(@Param('id') id: string) {
@@ -190,5 +190,5 @@ export class TimeManagementController {
     throw new NotFoundException(`ShiftAssignment with id ${id} not found`);
   }
   return { success: true, message: 'ShiftAssignment deleted' };
-  }
+  }*/
 }

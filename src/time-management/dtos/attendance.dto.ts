@@ -47,11 +47,11 @@ export class CreateHolidayDTO {
   @IsEnum(HolidayType)
   type: HolidayType;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-01-01', required: false })
   @IsDateString()
   startDate: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-01-02', required: false })
   @IsOptional()
   @IsDateString()
   endDate?: string;
@@ -68,15 +68,15 @@ export class CreateHolidayDTO {
 }
 
 export class UpdateHolidayDTO {
-  @ApiProperty()
+  @ApiProperty({ example: 'ORGANIZATIONAL'})
   @IsEnum(HolidayType)
   type: HolidayType;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-01-01', required: false })
   @IsDateString()
   startDate: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-01-02', required: false })
   @IsOptional()
   @IsDateString()
   endDate?: string;
