@@ -326,14 +326,20 @@ export class TimeManagementController {
     @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST)
     @UseGuards(AuthGuard, authorizationGaurd)
     @Delete('schedule/:id')
-    async deleteOvertimeRule(@Param('id') id:string) : Promise<OvertimeRuleDocument | null>{
+    async deleteOvertimeRule(@Param('id') id:string) : Promise<OvertimeRuleDocument | null> {
         return await this.timeManagementService.deleteOvertimeRule(id);
     }
 
     //As a System Admin/HR Admin
     // I want leave or time requests to escalate automatically
     // if not reviewed before the monthly payroll cut-off date so that payroll processing is not delayed.
+    @Roles(SystemRole.HR_ADMIN,SystemRole.SYSTEM_ADMIN)
+    @UseGuards(authorizationGaurd, AuthGuard)
+    @Post('/escalate-pending-requests')
+    async escalatePendingRequests() : Promise<{message:string}> {
+        return await this.timeManagementService.escalatePendingRequests();
+    }
 
-    // 
+    //
 
 }
