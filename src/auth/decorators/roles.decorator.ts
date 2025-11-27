@@ -11,3 +11,9 @@ export const ShiftManagers = () =>
     SystemRole.HR_ADMIN,
     SystemRole.HR_MANAGER,
   );
+
+export const Admins = () =>
+  Roles(
+    SystemRole.SYSTEM_ADMIN,
+    SystemRole.HR_ADMIN,
+  );

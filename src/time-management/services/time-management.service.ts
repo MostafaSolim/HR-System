@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from '../models/holiday.schema';
@@ -11,6 +11,35 @@ import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.d
 import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
 import { ShiftTypeDocument } from '../models/shift-type.schema';
 import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
+import { ShiftAssignmentStatus } from '../models/enums';
+
+function combine(date: Date, time: string): Date {
+    const [h, m] = time.split(':').map(Number);
+    const d = new Date(date);
+    d.setHours(h, m, 0, 0);
+    return d;
+}
+
+async function handleShiftAssignment(bro: ShiftAssignmentDocument) {
+    const now = new Date();
+
+    if (bro.endDate && bro.endDate <= now && bro.status !== ShiftAssignmentStatus.EXPIRED) {
+        bro.status = ShiftAssignmentStatus.EXPIRED;
+    }
+
+    if (!bro.startDate || !bro.endDate)
+        throw new BadRequestException('Shift assignment must have startDate and endDate');
+
+    if (bro.startDate.getTime() >= bro.endDate.getTime())
+        throw new BadRequestException('Shift start date must be before end date');
+
+    return bro;
+}
+
+
+function validateScheduleRulePattern(pattern: string) {
+    
+}
 
 @Injectable()
 export class TimeManagementService {
@@ -23,7 +52,22 @@ export class TimeManagementService {
         @InjectModel('OvertimeRule') private readonly overtimeModel: Model<OvertimeRuleDocument>,
     ) {}
 
-    async getHolidayById(id: string): Promise<Holiday> {
+    //
+    //
+    //
+
+    defineTimeManagementPermissions(definitions: { action: string; allowedRoles: string[] }[]) {
+        definitions.forEach(def => {
+            this.permissions[def.action] = def.allowedRoles;
+        });
+        return this.permissions; // return current state
+    }
+    
+    //
+    //
+    //
+
+    async getHolidayById(id: string): Promise<HolidayDocument> {
         const holiday = await this.holidayModel.findById(id).exec();
         if (!holiday) {
             throw new NotFoundException('Holiday with id ${id} not found');
@@ -31,11 +75,11 @@ export class TimeManagementService {
         return holiday;
     }
 
-    async getHolidays(): Promise<Holiday[]> {
+    async getHolidays(): Promise<HolidayDocument[]> {
         return await this.holidayModel.find().exec();
     }
 
-    async updateHoliday(id: string, dto: UpdateHolidayDTO): Promise<Holiday> {
+    async updateHoliday(id: string, dto: UpdateHolidayDTO): Promise<HolidayDocument> {
         const updatedHoliday = await this.holidayModel
         .findByIdAndUpdate(id, dto, { new: true })
         .exec();
@@ -45,13 +89,17 @@ export class TimeManagementService {
         return updatedHoliday;
     }
 
-    async deleteHoliday(id: string): Promise<Holiday> {
+    async deleteHoliday(id: string): Promise<HolidayDocument> {
         const deletedHoliday = await this.holidayModel.findByIdAndDelete(id).exec();
         if (!deletedHoliday) {
             throw new NotFoundException('Holiday with id ${id} not found');
         }
         return deletedHoliday;
     }
+
+    //
+    //
+    //
 
     async getAllShifts(): Promise<ShiftDocument[]> {
         return this.shiftModel.find().exec();
@@ -61,7 +109,8 @@ export class TimeManagementService {
         if (!mongoose.Types.ObjectId.isValid(id))
             throw new NotFoundException('Shift with id ${id} not found');
         const g = await this.shiftModel.findById(id).exec();
-        if(!g) throw new NotFoundException('Shift with id ${id} not found');
+        if(!g)
+            throw new NotFoundException('Shift with id ${id} not found');
         return g;
     }
 
@@ -69,23 +118,59 @@ export class TimeManagementService {
         return this.shiftModel.find({ shiftType: shiftTypeId });
     }
 
-    async getAlmostExpiredShifts(beforeDate: Date): Promise<ShiftDocument[]> {
-        return this.shiftModel.find({
-            endDate: { $lte: beforeDate },
-            status: { $ne: 'Expired' },
-        });
+    async getAlmostExpiredShifts(beforeDate: Date) {
+    const shifts = await this.shiftModel.find({
+        status: { $ne: 'Expired' },
+    });
+
+    return shifts.filter(s => {
+        const end = combine(new Date(), s.endTime);
+        return end <= beforeDate;});
     }
+
 
     async getAllExpiredShifts(): Promise<ShiftDocument[]> {
         const today = new Date();
         return this.shiftModel.find({
-            endDate: { $lt: today },
+            endTime: { $lt: today },
             status: 'Expired',
         });
     }
 
     async createShift(dto: CreateShiftDto): Promise<ShiftDocument> {
         const newShift = new this.shiftModel(dto);
+
+        const toDate = (time: string): Date => {
+        const [h, m] = time.split(':').map(Number);
+        const d = new Date(); // today
+        d.setHours(h, m, 0, 0);
+        return d;
+    };
+
+
+        const toMinutes = (t: string) => {
+        const [h, m] = t.split(':').map(Number);
+        return h * 60 + m;
+    };
+
+    const startDate = toDate(newShift.startTime);
+    const endDate = toDate(newShift.endTime);
+
+    if (newShift.startTime === newShift.endTime || toMinutes(newShift.startTime) >= toMinutes(newShift.endTime)) 
+        throw new NotFoundException('Shift start time must be before end time');
+    
+    if( newShift.graceInMinutes && newShift.graceInMinutes < 0)
+        throw new NotFoundException('Grace in minutes must be non-negative');
+    
+    if( newShift.graceOutMinutes && newShift.graceOutMinutes < 0)
+        throw new NotFoundException('Grace out minutes must be non-negative');
+
+
+    if (await this.isHoliday(startDate) || await this.isHoliday(endDate)) {
+            console.log('why would he do that?')
+            throw new NotFoundException('Shift cannot start or end on a holiday');
+    }
+
         return newShift.save();
     }
 
@@ -128,48 +213,73 @@ export class TimeManagementService {
     //          shift assignment w keda
     // ===========================================
 
-    async getShiftByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
-        return this.shiftAssignmentModel
+    async getShiftAssignmentByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
+        const s = await this.shiftAssignmentModel
         .find({ departmentId: new Types.ObjectId(d) })
-        .populate('shiftId')
+        .populate('shiftId');
+
+    for (const bro of s) {
+        handleShiftAssignment(bro);
+        await bro.save();           
+    }
+        return s
     }
 
-    async getShiftByEmployee(d: string): Promise<ShiftAssignmentDocument[]> {
-        return this.shiftAssignmentModel
+    async getShiftAssignmentByEmployee(d: string): Promise<ShiftAssignmentDocument[]> {
+        const s = await this.shiftAssignmentModel
         .find({ employeeId: new Types.ObjectId(d) })
-        .populate('shiftId')
+        .populate('shiftId');
+
+    for (const bro of s) {
+        handleShiftAssignment(bro);
+        await bro.save();           
+    }
+        return s
     }
 
-    async getShiftByPosition(d: string): Promise<ShiftAssignmentDocument[]> {
-        return this.shiftAssignmentModel
+    async getShiftAssignmentByPosition(d: string): Promise<ShiftAssignmentDocument[]> {
+        const s = await this.shiftAssignmentModel
         .find({ positionId: new Types.ObjectId(d) })
-        .populate('shiftId')
+        .populate('shiftId');
+
+    for (const bro of s) {
+        handleShiftAssignment(bro);
+        await bro.save();           
+    }
+        return s
     }
   
     //
     //
     //
 
-    async createShiftByDepartment(shiftData: CreateShiftAssignmentDtoDepartment): Promise<ShiftAssignment> {
-        const bro = new this.shiftAssignmentModel(shiftData);
-        return await bro.save();
+    async createShiftAssignmentByDepartment(shiftData: CreateShiftAssignmentDtoDepartment): Promise<ShiftAssignmentDocument> {
+        let bro = new this.shiftAssignmentModel(shiftData);
+        if(!bro)
+            throw new NotFoundException('Could not create shift assignment for this employee');
+        handleShiftAssignment(bro);
+        return bro.save();
     }
 
-    async createShiftByEmployee(shiftData: CreateShiftAssignmentDtoEmployee): Promise<ShiftAssignment> {
+    async createShiftAssignmentByEmployee(shiftData: CreateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
         const bro = new this.shiftAssignmentModel(shiftData);
-        return await bro.save();
+        if(!bro) throw new NotFoundException('Could not create shift assignment for this employee');
+        handleShiftAssignment(bro);
+        return bro.save();
     }
 
-    async createShiftByPosition(shiftData: CreateShiftAssignmentDtoPosition): Promise<ShiftAssignment> {
+    async createShiftAssignmentByPosition(shiftData: CreateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
         const bro = new this.shiftAssignmentModel(shiftData);
-        return await bro.save();
+        if(!bro) throw new NotFoundException('Could not create shift assignment for this position');
+        handleShiftAssignment(bro);
+        return bro.save();
     }
 
     //
     //
     //
 
-    async updateShiftByDepartment(id: string, updateData: UpdateShiftAssignmentDtoDepartment): Promise<ShiftAssignmentDocument> {
+    async updateShiftAssignmentByDepartment(id: string, updateData: UpdateShiftAssignmentDtoDepartment): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
         const updated = await this.shiftAssignmentModel.findOneAndUpdate(
@@ -180,10 +290,12 @@ export class TimeManagementService {
 
     if (!updated) {throw new Error('Shift assignment not found');}
 
+    handleShiftAssignment(updated);
+
     return updated;
     }
 
-    async updateShiftByEmployee(id: string, updateData: UpdateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
+    async updateShiftAssignmentByEmployee(id: string, updateData: UpdateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
         const updated = await this.shiftAssignmentModel.findOneAndUpdate(
@@ -194,16 +306,18 @@ export class TimeManagementService {
 
     if (!updated) {throw new Error('Shift assignment not found');}
 
+    handleShiftAssignment(updated);
+
     return updated;
     }
 
-    async updateShiftByPosition(id: string, updateData: UpdateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
+    async updateShiftAssignmentByPosition(id: string, updateData: UpdateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
         const updated = await this.shiftAssignmentModel.findOneAndUpdate(
         { positionId: new Types.ObjectId(id) },updateData,{ new: true });
     if (!updated) {throw new Error('Shift assignment not found');}
-    
+    handleShiftAssignment(updated);
     return updated;
     }
 
@@ -211,17 +325,17 @@ export class TimeManagementService {
     //
     //
 
-    async deleteShiftByEmployee(id: string): Promise<ShiftAssignmentDocument> {
+    async deleteShiftAssignmentByEmployee(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid employee ID');}
   
         const deleted = await this.shiftAssignmentModel.findByIdAndDelete({ employeeId: new Types.ObjectId(id) });
     
-        if (!deleted) {throw new NotFoundException('Shift not found for this employee')}
+        if (!deleted) throw new NotFoundException('Shift not found for this employee')
     
         return deleted;
     }
 
-    async deleteShiftByPosition(id: string): Promise<ShiftAssignmentDocument> {
+    async deleteShiftAssignmentByPosition(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
         const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ positionId: new Types.ObjectId(id) });
@@ -231,7 +345,7 @@ export class TimeManagementService {
         return deletedShift;
     }
 
-    async deleteShiftByDepartment(id: string): Promise<ShiftAssignmentDocument> {
+    async deleteShiftAssignmentByDepartment(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid department ID')}
   
         const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ departmentId: new Types.ObjectId(id) });
@@ -241,9 +355,10 @@ export class TimeManagementService {
         return deletedShift;
     }
 
-    //
-    //
-    //
+    // As an HR Manager
+    // I want to define flexible and custom scheduling rules
+    // (e.g., flex-in/flex-out hours, custom weekly patterns like 4 days on/3 off)
+    // so that the organization can accommodate diverse work styles.
 
     async getAllSchedule():Promise<ScheduleRuleDocument[]> {
         return this.scheduleRuleModel
@@ -261,6 +376,7 @@ export class TimeManagementService {
 
     async createSchedule(data: CreateScheduleRuleDto): Promise<ScheduleRuleDocument> {
         const bro = new this.scheduleRuleModel(data);
+        validateScheduleRulePattern(bro.pattern);
         return await bro.save();
     }
 
@@ -269,6 +385,7 @@ export class TimeManagementService {
   
         const updated = await this.scheduleRuleModel.findByIdAndUpdate(id,updateData , { new: true });
         if (!updated) {throw new Error('Scheuld not found');}
+        validateScheduleRulePattern(updated.pattern);
         return updated;
     }
 
@@ -350,6 +467,7 @@ export class TimeManagementService {
         if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
         const deleted = await this.overtimeModel.findByIdAndDelete(id)
         if(! deleted) throw new NotFoundException('Overtime thing with id ${id} not found');
+
         return deleted;
     }
 
