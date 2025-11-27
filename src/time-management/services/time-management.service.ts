@@ -10,6 +10,7 @@ import { CreateShiftAssignmentDtoDepartment, CreateShiftAssignmentDtoEmployee, C
 import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.dto';
 import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
 import { ShiftTypeDocument } from '../models/shift-type.schema';
+import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
 
 @Injectable()
 export class TimeManagementService {
@@ -19,6 +20,7 @@ export class TimeManagementService {
         @InjectModel(ShiftAssignment.name) private readonly shiftAssignmentModel: Model<ShiftAssignmentDocument>,
         @InjectModel('ScheduleRule') private readonly scheduleRuleModel: Model<ScheduleRuleDocument>,
         @InjectModel('ShiftType') private readonly shiftTypeModel: Model<ShiftTypeDocument>,
+        @InjectModel('OvertimeRule') private readonly overtimeModel: Model<OvertimeRuleDocument>,
     ) {}
 
     async getHolidayById(id: string): Promise<Holiday> {
@@ -71,7 +73,7 @@ export class TimeManagementService {
         });
     }
 
-    async getAllExpiredShifts(): Promise<ShiftDocument[]> {
+    async getAllExpiredShifts(): Promise<ShiftDocument[] | null> {
         const today = new Date();
         return this.shiftModel.find({
             endDate: { $lt: today },
@@ -88,11 +90,11 @@ export class TimeManagementService {
         return this.shiftModel.findByIdAndUpdate(id, dto, { new: true }).exec();
     }
 
-    async deleteShift(id: string): Promise<boolean> {
+    async deleteShift(id: string): Promise<ShiftDocument | null> {
         if (!mongoose.Types.ObjectId.isValid(id))
-            return false;
-        const result = await this.shiftModel.findByIdAndDelete(id);
-        return !!result;
+            throw new NotFoundException('Shift with id ${id} not found');
+        const deleted = await this.shiftModel.findByIdAndDelete(id)
+        return deleted;
     }
 
     async isHoliday(date: Date): Promise<boolean> {
@@ -199,17 +201,17 @@ export class TimeManagementService {
     //
     //
 
-    async deleteShiftByEmployee(id: string): Promise<ShiftAssignment> {
+    async deleteShiftByEmployee(id: string): Promise<ShiftAssignmentDocument | null> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid employee ID');}
   
-        const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ employeeId: new Types.ObjectId(id) });
+        const deleted = await this.shiftAssignmentModel.findByIdAndDelete({ employeeId: new Types.ObjectId(id) });
     
-        if (!deletedShift) {throw new NotFoundException('Shift not found for this employee')}
+        if (!deleted) {throw new NotFoundException('Shift not found for this employee')}
     
-        return deletedShift; 
+        return deleted;
     }
 
-    async deleteShiftByPosition(id: string): Promise<ShiftAssignment> {
+    async deleteShiftByPosition(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
         const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ positionId: new Types.ObjectId(id) });
@@ -219,7 +221,7 @@ export class TimeManagementService {
         return deletedShift;
     }
 
-    async deleteShiftByDepartment(id: string): Promise<ShiftAssignment> {
+    async deleteShiftByDepartment(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid department ID')}
   
         const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ departmentId: new Types.ObjectId(id) });
@@ -295,5 +297,37 @@ export class TimeManagementService {
         const deletedShiftType = await this .shiftTypeModel.findByIdAndDelete(id)
         
         return deletedShiftType;
+    }
+
+    //
+    //
+    //
+
+    async getAllOvertimeRule(): Promise<OvertimeRuleDocument[]> {
+        return this.overtimeModel.find().exec();
+    }
+
+    async getOvertimeRule(id:string):Promise<OvertimeRuleDocument | null> {
+        if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
+        const type = await this.overtimeModel.findById(id)
+        return type;
+    }
+
+    async createOvertimeRule(data: CreateShiftTypeDto): Promise<OvertimeRuleDocument | null> {
+        const bro = new this.overtimeModel(data);
+        return await bro.save();
+    }
+
+    async updateOvertimeRule(id:string,data: UpdateShiftTypeDto): Promise<OvertimeRuleDocument | null> {
+        if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
+        const updated = await this.overtimeModel.findByIdAndUpdate(id,data,{ new: true })
+        return updated;
+    }
+
+    async deleteOvertimeRule(id:string):Promise<OvertimeRuleDocument | null> {
+        if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
+        const deleted = await this.overtimeModel.findByIdAndDelete(id)
+        
+        return deleted;
     }
 }

@@ -14,6 +14,8 @@ import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
 import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.dto';
 import { SystemRole } from '../../employee-profile/enums/employee-profile.enums';
 import { ShiftTypeDocument } from '../models/shift-type.schema';
+import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
+import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto';
 
 @Controller('time-management')
 export class TimeManagementController {
@@ -95,19 +97,19 @@ export class TimeManagementController {
     @ShiftManagers()    
     @UseGuards(AuthGuard, authorizationGaurd)
     @Delete('shifts/:id')
-    async deleteShift(@Param('id') id: string) {
+    async deleteShift(@Param('id') id: string):Promise<ShiftDocument | null> {
         return await this.timeManagementService.deleteShift(id);
     }
 
     @Get('shifts/expiring')
-    async getAlmostExpiredShifts() {
+    async getAlmostExpiredShifts():Promise<ShiftDocument[] | null> {
         return await this.timeManagementService.getAlmostExpiredShifts(new Date());
     }
 
     @ShiftManagers()
     @UseGuards(authorizationGaurd,AuthGuard)
     @Get('shifts/expired')
-    async getAllExpiredShifts() {
+    async getAllExpiredShifts():Promise<ShiftDocument[] | null> {
         return await this.timeManagementService.getAllExpiredShifts();
     }
 
@@ -118,7 +120,7 @@ export class TimeManagementController {
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Get('/shift-type')
-    async getAllShiftTypes() {
+    async getAllShiftTypes():Promise<ShiftTypeDocument[] | null> {
         return await this.timeManagementService.getAllShiftTypes();
     }
 
@@ -149,8 +151,6 @@ export class TimeManagementController {
     async deleteShiftType(@Param('id') id:string):Promise<ShiftTypeDocument | null> {
         return await this.timeManagementService.deleteShiftType(id);
     }
-
-    
 
     //As a System Admin/HR Admin
     // I want to assign shifts to employees (individually, by department, or by position)
@@ -184,21 +184,21 @@ export class TimeManagementController {
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Put('/shift-assignments/employee/:id')
-    async updateShiftByEmployee(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoEmployee){
+    async updateShiftByEmployee(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoEmployee):Promise<ShiftAssignmentDocument | null>{
         return await this.timeManagementService.updateShiftByEmployee(id,data);
     }
 
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Put('/shift-assignments/position/:id')
-    async updateShiftByPosition(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoPosition){
+    async updateShiftByPosition(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoPosition):Promise<ShiftAssignmentDocument | null>{
         return await this.timeManagementService.updateShiftByPosition(id,data);
     }
 
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Put('/shift-assignments/department/:id')
-    async updateShiftByDepartment(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoDepartment){
+    async updateShiftByDepartment(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoDepartment):Promise<ShiftAssignmentDocument | null>{
         return await this.timeManagementService.updateShiftByDepartment(id,data);
     }
 
@@ -209,21 +209,21 @@ export class TimeManagementController {
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Delete('/shift-assignments/employee/:id')
-    async deleteShiftByEmployee(@Param('id') id:string){
+    async deleteShiftByEmployee(@Param('id') id:string):Promise<ShiftAssignmentDocument | null>{
         return await this.timeManagementService.deleteShiftByEmployee(id);
     }
 
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Delete('/shift-assignments/position/:id')
-    async deleteShiftByPosition(@Param('id') id:string){
+    async deleteShiftByPosition(@Param('id') id:string):Promise<ShiftAssignmentDocument | null>{
         return await this.timeManagementService.deleteShiftByPosition(id);
     }
 
     @ShiftManagers()
     @UseGuards(authorizationGaurd, AuthGuard)
     @Delete('/shift-assignments/department/:id')
-    async deleteShiftByDepartment(@Param('id') id:string){
+    async deleteShiftByDepartment(@Param('id') id:string):Promise<ShiftAssignmentDocument | null>{
         return await this.timeManagementService.deleteShiftByDepartment(id);
     }
 
@@ -282,16 +282,8 @@ export class TimeManagementController {
 
     @Roles(SystemRole.HR_MANAGER)
     @UseGuards(AuthGuard, authorizationGaurd)
-    @Post('schedule')
-    async createSchedule(@Body()data: CreateScheduleRuleDto):Promise<ScheduleRuleDocument | null> {
-        const n = await this.timeManagementService.createSchedule(data);
-        return n
-    }
-
-    @Roles(SystemRole.HR_MANAGER)
-    @UseGuards(AuthGuard, authorizationGaurd)
     @Delete('schedule/:id')
-    async deleteSchedule(@Param('id') id:string){
+    async deleteSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument | null>{
         return await this.timeManagementService.deleteSchedule(id);
     }
 
@@ -302,8 +294,46 @@ export class TimeManagementController {
     // I want to view and export overtime and exception attendance reports
     // so that payroll and compliance checks are accurate.
 
+    @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST)
+    @UseGuards(AuthGuard, authorizationGaurd)
+    @Get('/overtime-rules')
+    async getAllOvertimeRule() :Promise<OvertimeRuleDocument[]>{
+        return await this.timeManagementService.getAllOvertimeRule();
+    }
+
+    @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST)
+    @UseGuards(AuthGuard, authorizationGaurd)
+    @Get('schedule/:id')
+    async getOvertimeRule(@Param('id') id:string):Promise<OvertimeRuleDocument | null> {
+        return await this.timeManagementService.getOvertimeRule(id)
+    }
+
+    @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST)
+    @UseGuards(AuthGuard, authorizationGaurd)
+    @Put('schedule/:id')
+    async updateOvertimeRule(@Param('id') id:string,@Body()data: UpdateOvertimeRuleDto):Promise<OvertimeRuleDocument | null> {
+        return await this.timeManagementService.updateOvertimeRule(id,data);
+    }
+
+    @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST)
+    @UseGuards(AuthGuard, authorizationGaurd)
+    @Post('schedule')
+    async createOvertimeRule(@Body()data: CreateOvertimeRuleDto):Promise<OvertimeRuleDocument | null> {
+        const n = await this.timeManagementService.createOvertimeRule(data);
+        return n
+    }
+
+    @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST)
+    @UseGuards(AuthGuard, authorizationGaurd)
+    @Delete('schedule/:id')
+    async deleteOvertimeRule(@Param('id') id:string) : Promise<OvertimeRuleDocument | null>{
+        return await this.timeManagementService.deleteOvertimeRule(id);
+    }
+
     //As a System Admin/HR Admin
     // I want leave or time requests to escalate automatically
     // if not reviewed before the monthly payroll cut-off date so that payroll processing is not delayed.
+
+    // 
 
 }
