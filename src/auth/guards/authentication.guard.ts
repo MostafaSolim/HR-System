@@ -33,15 +33,21 @@ export class AuthGuard implements CanActivate {
                 `No token found. Cookies: ${hasCookies ? 'present' : 'missing'}, Auth header: ${hasAuthHeader ? 'present' : 'missing'}. Please login.`
             );
         }
+        const secret = process.env.JWT_SECRET;
+        if (!secret) {
+            console.error('[AuthGuard] JWT_SECRET is undefined. Check environment configuration.');
+        }
         try {
             const payload = await this.jwtService.verifyAsync(
                 token,
                 {
-                    secret: process.env.JWT_SECRET
+                    secret
                 }
             );
             request['user'] = payload;
-        } catch {
+        } catch (err) {
+            console.error('[AuthGuard] Invalid JWT token. Secret status:', secret ? '[set]' : '[missing]', err);
+            console.log('JWT_SECRET', secret);
             throw new UnauthorizedException('invalid token');
         }
         return true;
@@ -60,9 +66,12 @@ export class AuthGuard implements CanActivate {
             return authHeader;
         }
   
-        // Handle cookie - add debugging
+        // Handle cookies (support both "token" and "jwt" cookie names)
         if (request.cookies?.token) {
             return request.cookies.token;
+        }
+        if (request.cookies?.jwt) {
+            return request.cookies.jwt;
         }
         
         // Debug: log if cookies are present but token is missing

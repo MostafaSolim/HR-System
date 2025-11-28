@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards, NotFoundException } from '@nestjs/common';
 import { TimeManagementService } from '../services/time-management.service';
 import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
-import { authorizationGaurd } from '../../auth/guards/authorization.gaurd';
+import { authorizationGuard } from '../../auth/guards/authorization-guard.service';
 import { AuthGuard } from '../../auth/guards/authentication.guard';
 import { Admins, Roles } from '../../auth/decorators/roles.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
@@ -33,19 +33,19 @@ export class TimeManagementController {
     // I want to assign shifts to employees (individually, by department, or by position)
     // and manage their statuses (Approved, Cancelled, Expired, etc.) so that work schedules are properly maintained and updated.
   
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-assignments/employee/:id')
     async getShiftAssignmentByEmployee(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.getShiftAssignmentByEmployee(id);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-assignments/position/:id')
     async getShiftAssignmentByPosition(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.getShiftAssignmentByPosition(id);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-assignments/department/:id')
     async getShiftAssignmentByDepartment(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.getShiftAssignmentByDepartment(id)
@@ -55,19 +55,19 @@ export class TimeManagementController {
     //
     //
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-assignments/employee/:id')
     async updateShiftAssignmentByEmployee(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoEmployee):Promise<ShiftAssignmentDocument >{
         return await this.timeManagementService.updateShiftAssignmentByEmployee(id,data);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-assignments/position/:id')
     async updateShiftAssignmentByPosition(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoPosition):Promise<ShiftAssignmentDocument >{
         return await this.timeManagementService.updateShiftAssignmentByPosition(id,data);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-assignments/department/:id')
     async updateShiftAssignmentByDepartment(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoDepartment):Promise<ShiftAssignmentDocument >{
         return await this.timeManagementService.updateShiftAssignmentByDepartment(id,data);
@@ -77,19 +77,19 @@ export class TimeManagementController {
     //
     //
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('/shift-assignments/employee/:id')
     async deleteShiftAssignmentByEmployee(@Param('id') id:string):Promise<ShiftAssignmentDocument>{
         return await this.timeManagementService.deleteShiftAssignmentByEmployee(id);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('/shift-assignments/position/:id')
     async deleteShiftAssignmentByPosition(@Param('id') id:string):Promise<ShiftAssignmentDocument>{
         return await this.timeManagementService.deleteShiftAssignmentByPosition(id);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('/shift-assignments/department/:id')
     async deleteShiftAssignmentByDepartment(@Param('id') id:string):Promise<ShiftAssignmentDocument>{
         return await this.timeManagementService.deleteShiftAssignmentByDepartment(id);
@@ -99,21 +99,21 @@ export class TimeManagementController {
     //
     //
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/shift-assignments/employee')
     async createShiftAssignmentByEmployee(@Body()dto: CreateShiftAssignmentDtoEmployee):Promise<ShiftAssignmentDocument> {
         const newShiftAssignment = await this.timeManagementService.createShiftAssignmentByEmployee(dto);
         return newShiftAssignment
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/shift-assignments/position')
     async createShiftAssignmentByPosition(@Body()dto: CreateShiftAssignmentDtoPosition):Promise<ShiftAssignmentDocument> {
         const newShiftAssignment = await this.timeManagementService.createShiftAssignmentByPosition(dto);
         return newShiftAssignment
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/shift-assignments/department')
     async createShiftAssignmentByDepartment(@Body()dto: CreateShiftAssignmentDtoDepartment):Promise<ShiftAssignmentDocument> {
         const newShiftAssignment = await this.timeManagementService.createShiftAssignmentByDepartment(dto);
@@ -130,20 +130,20 @@ export class TimeManagementController {
         return await this.timeManagementService.getHolidays();
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Roles(SystemRole.HR_MANAGER)
     @Get('/holidays/:id')
     async getHolidayById(@Param('id') id: string) {
         return await this.timeManagementService.getHolidayById(id);
     }
 
-    @Admins() @UseGuards(AuthGuard,authorizationGaurd)
+    @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/holidays')
     async createHoliday(@Body() dto: CreateHolidayDTO):Promise<HolidayDocument> {
         return await this.timeManagementService.createHoliday(dto);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/holidays/:id')
     async updateHoliday(
     @Param('id') id: string,
@@ -151,7 +151,7 @@ export class TimeManagementController {
     ) {
         return await this.timeManagementService.updateHoliday(id, dto);
     }
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('/holidays/:id')
     async deleteHoliday(@Param('id') id: string) {
         return await this.timeManagementService.deleteHoliday(id);
@@ -168,19 +168,19 @@ export class TimeManagementController {
         return shifts.map(s => new ShiftDTO(s)); // convert documents → DTOs
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shifts/:id')
     async getShift(@Param('id') id: string) {
         return await this.timeManagementService.getShift(id);
     }
   
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/shifts')
     async createShift(@Body() dto: CreateShiftDto): Promise<ShiftDocument> {
         return await this.timeManagementService.createShift(dto);
     }
   
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('shifts/:id')
     async updateShift(
     @Param('id') id: string,
@@ -189,19 +189,19 @@ export class TimeManagementController {
         return await this.timeManagementService.updateShift(id, dto);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)    
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('shifts/:id')
     async deleteShift(@Param('id') id: string):Promise<ShiftDocument > {
         return await this.timeManagementService.deleteShift(id);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('shifts/expiring')
     async getAlmostExpiredShifts():Promise<ShiftDocument[] > {
         return await this.timeManagementService.getAlmostExpiredShifts(new Date());
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('shifts/expired')
     async getAllExpiredShifts():Promise<ShiftDocument[] > {
         return await this.timeManagementService.getAllExpiredShifts();
@@ -211,31 +211,31 @@ export class TimeManagementController {
     //
     //
     
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-type')
     async getAllShiftTypes():Promise<ShiftTypeDocument[] > {
         return await this.timeManagementService.getAllShiftTypes();
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-type/:id')
     async getShiftType(@Param('id') id:string,@Body()data: UpdateShiftTypeDto): Promise<ShiftTypeDocument > {
         return await this.timeManagementService.getShiftType(id);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/shift-type')
     async createShiftType(@Body() dto: CreateShiftDto): Promise<ShiftTypeDocument > {
         return await this.timeManagementService.createShiftType(dto);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-type/:id')
     async updateShiftType(@Param('id') id:string,@Body()data: UpdateShiftTypeDto): Promise<ShiftTypeDocument > {
         return await this.timeManagementService.updateShiftType(id,data);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('/shift-type/:id')
     async deleteShiftType(@Param('id') id:string):Promise<ShiftTypeDocument > {
         return await this.timeManagementService.deleteShiftType(id);
@@ -245,31 +245,31 @@ export class TimeManagementController {
     // (e.g., flex-in/flex-out hours, custom weekly patterns like 4 days on/3 off)
     // so that the organization can accommodate diverse work styles.
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGaurd)
+    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Get('schedule')
     async getAllSchedule():Promise<ScheduleRuleDocument[]> {
         return await this.timeManagementService.getAllSchedule()
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGaurd)
+    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Get('schedule/:id')
     async getSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.getSchedule(id)
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGaurd)
+    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Put('schedule/:id')
     async updateSchedule(@Param('id') id:string,@Body()data: UpdateScheduleRuleDto):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.updateSchedule(id,data);
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGaurd)
+    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Post('schedule')
     async createSchedule(@Body()data: CreateScheduleRuleDto):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.createSchedule(data);
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGaurd)
+    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Delete('schedule/:id')
     async deleteSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument>{
         return await this.timeManagementService.deleteSchedule(id);
@@ -279,32 +279,32 @@ export class TimeManagementController {
     //
     //
 
-    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGuard)
     @Get('/overtime')
     async getAllOvertimeRule() :Promise<OvertimeRuleDocument[]>{
         return await this.timeManagementService.getAllOvertimeRule();
     }
 
-    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGuard)
     @Get('overtime/:id')
     async getOvertimeRule(@Param('id') id:string):Promise<OvertimeRuleDocument > {
         return await this.timeManagementService.getOvertimeRule(id)
     }
 
-    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGuard)
     @Put('overtime/:id')
     async updateOvertimeRule(@Param('id') id:string,@Body()data: UpdateOvertimeRuleDto):Promise<OvertimeRuleDocument > {
         return await this.timeManagementService.updateOvertimeRule(id,data);
     }
 
-    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGuard)
     @Post('overtime')
     async createOvertimeRule(@Body()data: CreateOvertimeRuleDto):Promise<OvertimeRuleDocument > {
         const n = await this.timeManagementService.createOvertimeRule(data);
         return n
     }
 
-    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGaurd)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER, SystemRole.PAYROLL_SPECIALIST) @UseGuards(AuthGuard, authorizationGuard)
     @Delete('overtime/:id')
     async deleteOvertimeRule(@Param('id') id:string) : Promise<OvertimeRuleDocument > {
         return await this.timeManagementService.deleteOvertimeRule(id);
@@ -313,7 +313,7 @@ export class TimeManagementController {
     //As a System Admin/HR Admin
     // I want leave or time requests to escalate automatically
     // if not reviewed before the monthly payroll cut-off date so that payroll processing is not delayed.
-    @ApiBearerAuth('access_token') @Admins() @UseGuards(authorizationGaurd, AuthGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/escalate-pending-requests')
     async escalatePendingRequests() : Promise<{message:string}> {
         return await this.timeManagementService.escalatePendingRequests();
