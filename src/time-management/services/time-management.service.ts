@@ -12,6 +12,7 @@ import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
 import { ShiftTypeDocument } from '../models/shift-type.schema';
 import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
 import { ShiftAssignmentStatus } from '../models/enums';
+import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto';
 
 function combine(date: Date, time: string): Date {
     const [h, m] = time.split(':').map(Number);
@@ -56,12 +57,12 @@ export class TimeManagementService {
     //
     //
 
-    defineTimeManagementPermissions(definitions: { action: string; allowedRoles: string[] }[]) {
+    /*defineTimeManagementPermissions(definitions: { action: string; allowedRoles: string[] }[]) {
         definitions.forEach(def => {
             this.permissions[def.action] = def.allowedRoles;
         });
         return this.permissions; // return current state
-    }
+    }*/
     
     //
     //
@@ -114,8 +115,8 @@ export class TimeManagementService {
         return g;
     }
 
-    async getShiftsByShiftType(shiftTypeId: string): Promise<ShiftDocument[]> {
-        return this.shiftModel.find({ shiftType: shiftTypeId });
+    async getShiftsByShiftType(shiftTypeId: string): Promise<ShiftTypeDocument[]> {
+        return this.shiftTypeModel.find({ shiftType: shiftTypeId });
     }
 
     async getAlmostExpiredShifts(beforeDate: Date) {
@@ -451,12 +452,12 @@ export class TimeManagementService {
         return type;
     }
 
-    async createOvertimeRule(data: CreateShiftTypeDto): Promise<OvertimeRuleDocument> {
+    async createOvertimeRule(data: CreateOvertimeRuleDto): Promise<OvertimeRuleDocument> {
         const bro = new this.overtimeModel(data);
         return await bro.save();
     }
 
-    async updateOvertimeRule(id:string,data: UpdateShiftTypeDto): Promise<OvertimeRuleDocument> {
+    async updateOvertimeRule(id:string,data: UpdateOvertimeRuleDto): Promise<OvertimeRuleDocument> {
         if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
         const updated = await this.overtimeModel.findByIdAndUpdate(id,data,{ new: true })
         if(!  updated) throw new NotFoundException('Overtime thing with id ${id} not found');

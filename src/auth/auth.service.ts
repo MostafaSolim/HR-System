@@ -54,8 +54,11 @@ export class AuthService {
     const payload = { userid: user._id, role: user.role };
 
     return {
-      access_token: await this.jwtService.signAsync(payload),
-      payload,
+      access_token: await this.jwtService.signAsync(payload, {
+      expiresIn: '1h', // Make sure this is set correctly
+      secret: process.env.JWT_SECRET,
+    }),
+    payload,
     };
   }
 
