@@ -13,9 +13,14 @@ import { PayrollConfigurationModule } from './payroll-configuration/payroll-conf
 import { PayrollExecutionModule } from './payroll-execution/payroll-execution.module';
 import { AuthModule } from './auth/auth.module';
 
+const mongoUri = process.env.MONGO_URI;
+if (!mongoUri) {
+    throw new Error('MONGO_URI environment variable is required');
+}
+
 @Module({
   imports: [
-      MongooseModule.forRoot(process.env.MONGO_URI || 'mongodb://localhost:27017/hrSystem'),
+      MongooseModule.forRoot(mongoUri),
     TimeManagementModule,
     RecruitmentModule,
     LeavesModule,

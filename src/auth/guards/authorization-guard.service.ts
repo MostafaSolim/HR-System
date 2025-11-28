@@ -15,13 +15,6 @@ export class authorizationGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest();
 
-    // Debug logs
-    console.log('---[Authorization Debug]---');
-    console.log('Required roles for this route:', requiredRoles);
-    console.log('Request user object before verification:', req.user);
-    console.log('Cookies sent with request:', req.cookies);
-    console.log('Authorization header:', req.headers.authorization);
-
     // If no roles required, allow
     if (!requiredRoles) {
       console.log('No roles required for route, allowing access');
