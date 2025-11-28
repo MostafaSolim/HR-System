@@ -1,46 +1,98 @@
-import { HolidayType, PunchPolicy } from '../models/enums';
-import { IsBoolean, IsDateString, IsEnum, IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { HolidayType, PunchPolicy, TimeExceptionStatus, TimeExceptionType } from '../models/enums';
+import { IsArray, ValidateNested, IsDate, IsBoolean, IsDateString, IsEnum, IsMongoId, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { PunchType } from '../models/enums';
+import { Types } from "mongoose";
 
-export class CreateAttendanceDto {
-  @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @IsMongoId()
-  shiftType: string;
-
-  @IsString()
-  @IsNotEmpty()
-  startTime: string;     
-
-  @IsString()
-  @IsNotEmpty()
-  endTime: string;
-
-  @IsEnum(PunchPolicy)
-  @IsOptional()
-  punchPolicy?: PunchPolicy;
-
-  @IsNumber()
-  @IsOptional()
-  graceInMinutes?: number;
-
-  @IsNumber()
-  @IsOptional()
-  graceOutMinutes?: number;
-
-  @IsBoolean()
-  @IsOptional()
-  requiresApprovalForOvertime?: boolean;
-
-  @IsBoolean()
-  @IsOptional()
-  active?: boolean;
+export class PunchDto {
+  type: PunchType;
+  time: Date;
 }
 
-export class UpdateAttendanceDTO extends PartialType(CreateAttendanceDto) {}
+export class AttendanceRecordDto {
+  _id: Types.ObjectId;
+  employeeId: Types.ObjectId;
+  punches: PunchDto[];
+  totalWorkMinutes: number;
+  hasMissedPunch: boolean;
+  exceptionIds: Types.ObjectId[];
+  finalisedForPayroll: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export class CreatePunchDto {
+  @IsEnum(PunchType)
+  type: PunchType;
+
+  @IsDate()
+  @Type(() => Date)
+  time: Date;
+}
+
+export class UpdatePunchDto {
+  @IsEnum(PunchType)
+  type: PunchType;
+
+  @IsDate()
+  @Type(() => Date)
+  time: Date;
+}
+
+export class CreateAttendanceRecordDto {
+  @ApiProperty()
+  @IsMongoId()
+  employeeId: Types.ObjectId;
+
+  @ApiProperty({ example: "IN" })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreatePunchDto)
+  @IsOptional()
+  punches?: CreatePunchDto[];
+
+  @IsArray()
+  @IsMongoId({ each: true })
+  @IsOptional()
+  exceptionIds?: Types.ObjectId[];
+
+  @IsBoolean()
+  @IsOptional()
+  finalisedForPayroll?: boolean;
+}
+
+export class UpdateAttendanceRecordDto {
+  @IsMongoId()
+  @IsOptional()
+  employeeId?: Types.ObjectId;
+
+  @ApiProperty({ example: "IN" })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => UpdatePunchDto)
+  @IsOptional()
+  punches?: UpdatePunchDto[];
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  totalWorkMinutes?: number;
+
+  @IsBoolean()
+  @IsOptional()
+  hasMissedPunch?: boolean;
+
+  @IsArray()
+  @IsMongoId({ each: true })
+  @IsOptional()
+  exceptionIds?: Types.ObjectId[];
+
+  @IsBoolean()
+  @IsOptional()
+  finalisedForPayroll?: boolean;
+}
 
 export class CreateHolidayDTO {
   @ApiProperty({example: 'ORGANIZATIONAL'})
@@ -110,4 +162,72 @@ export class HolidayDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+}
+
+
+
+export class TimeExceptionDto {
+  @IsMongoId()
+  employeeId: Types.ObjectId;
+
+  @IsEnum(TimeExceptionType)
+  type: TimeExceptionType;
+
+  @IsMongoId()
+  attendanceRecordId: Types.ObjectId;
+
+  @IsMongoId()
+  assignedTo: Types.ObjectId;
+
+  @IsEnum(TimeExceptionStatus)
+  @IsOptional()
+  status?: TimeExceptionStatus;
+
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+
+export class CreateTimeExceptionDto {
+  @IsMongoId()
+  employeeId: Types.ObjectId;
+
+  @IsEnum(TimeExceptionType)
+  type: TimeExceptionType;
+
+  @IsMongoId()
+  attendanceRecordId: Types.ObjectId;
+
+  @IsMongoId()
+  assignedTo: Types.ObjectId;
+
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+
+export class UpdateTimeExceptionDto {
+  @IsMongoId()
+  @IsOptional()
+  EmployeeId?: Types.ObjectId;
+  
+  @IsEnum(TimeExceptionType)
+  @IsOptional()
+  type?: TimeExceptionType;
+
+  @IsMongoId()
+  @IsOptional()
+  AttendanceRecordId?: Types.ObjectId;
+
+  @IsMongoId()
+  @IsOptional()
+  assignedTo?: Types.ObjectId;
+
+  @IsEnum(TimeExceptionStatus)
+  @IsOptional()
+  status?: TimeExceptionStatus;
+
+  @IsString()
+  @IsOptional()
+  reason?: string;
 }

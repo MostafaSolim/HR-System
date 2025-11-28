@@ -1,23 +1,32 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards, NotFoundException } from '@nestjs/common';
-import { TimeManagementService } from '../services/time-management.service';
-import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
-import { authorizationGuard } from '../../auth/guards/authorization-guard.service';
-import { AuthGuard } from '../../auth/guards/authentication.guard';
-import { Admins, Roles } from '../../auth/decorators/roles.decorator';
-import { Public } from '../../auth/decorators/public.decorator';
-import { ShiftDocument } from '../models/shift.schema';
-import { CreateShiftDto, UpdateShiftDto, UpdateShiftTypeDto } from '../dtos/shift.dto';
-import { ShiftDTO } from '../dtos/shiftListItemDTO.dto';
-import { ShiftAssignmentDocument } from '../models/shift-assignment.schema';
-import { CreateShiftAssignmentDtoDepartment, CreateShiftAssignmentDtoEmployee, CreateShiftAssignmentDtoPosition, UpdateShiftAssignmentDtoDepartment, UpdateShiftAssignmentDtoEmployee, UpdateShiftAssignmentDtoPosition } from '../dtos/shiftassignment.dto';
-import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
-import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.dto';
-import { SystemRole } from '../../employee-profile/enums/employee-profile.enums';
-import { ShiftTypeDocument } from '../models/shift-type.schema';
-import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
-import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto';
-import { HolidayDocument } from '../models/holiday.schema';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import {Body, Controller, Delete, Get, Param, Post, Put, UseGuards} from '@nestjs/common';
+import {TimeManagementService} from '../services/time-management.service';
+import {CreateAttendanceRecordDto, CreateHolidayDTO, CreateTimeExceptionDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateTimeExceptionDto} from '../dtos/attendance.dto';
+import {authorizationGuard} from '../../auth/guards/authorization-guard.service';
+import {AuthGuard} from '../../auth/guards/authentication.guard';
+import {Admins, All, Roles} from '../../auth/decorators/roles.decorator';
+import {Public} from '../../auth/decorators/public.decorator';
+import {ShiftDocument} from '../models/shift.schema';
+import {CreateShiftDto, UpdateShiftDto, UpdateShiftTypeDto} from '../dtos/shift.dto';
+import {ShiftDTO} from '../dtos/shiftListItemDTO.dto';
+import {ShiftAssignmentDocument} from '../models/shift-assignment.schema';
+import {
+    CreateShiftAssignmentDtoDepartment,
+    CreateShiftAssignmentDtoEmployee,
+    CreateShiftAssignmentDtoPosition,
+    UpdateShiftAssignmentDtoDepartment,
+    UpdateShiftAssignmentDtoEmployee,
+    UpdateShiftAssignmentDtoPosition
+} from '../dtos/shiftassignment.dto';
+import {ScheduleRuleDocument} from '../models/schedule-rule.schema';
+import {CreateScheduleRuleDto, UpdateScheduleRuleDto} from '../dtos/schedule.dto';
+import {SystemRole} from '../../employee-profile/enums/employee-profile.enums';
+import {ShiftTypeDocument} from '../models/shift-type.schema';
+import {OvertimeRuleDocument} from '../models/overtime-rule.schema';
+import {CreateOvertimeRuleDto, UpdateOvertimeRuleDto} from '../dtos/rules.dto';
+import {HolidayDocument} from '../models/holiday.schema';
+import {ApiBearerAuth} from '@nestjs/swagger';
+import {AttendanceRecordDocument} from "../models/attendance-record.schema";
+import { TimeExceptionDocument } from '../models/time-exception.schema';
 
 @Controller('time-management')
 export class TimeManagementController {
@@ -32,7 +41,7 @@ export class TimeManagementController {
     //As a System Admin/HR Admin
     // I want to assign shifts to employees (individually, by department, or by position)
     // and manage their statuses (Approved, Cancelled, Expired, etc.) so that work schedules are properly maintained and updated.
-  
+
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-assignments/employee/:id')
     async getShiftAssignmentByEmployee(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
@@ -50,6 +59,28 @@ export class TimeManagementController {
     async getShiftAssignmentByDepartment(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.getShiftAssignmentByDepartment(id)
     }
+
+    //
+    //
+    //
+
+    /*@ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('/shift-assignments/employee/')
+    async getAllShiftAssignmentByEmployee(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
+        return await this.timeManagementService.getAllShiftAssignmentByEmployee(id);
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('/shift-assignments/position/')
+    async getAllShiftAssignmentByPosition(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
+        return await this.timeManagementService.getAllShiftAssignmentByPosition(id);
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('/shift-assignments/department/')
+    async getAllShiftAssignmentByDepartment(@Param('id') id:string):Promise<ShiftAssignmentDocument[]> {
+        return await this.timeManagementService.getAllShiftAssignmentByDepartment(id)
+    }*/
 
     //
     //
@@ -245,31 +276,31 @@ export class TimeManagementController {
     // (e.g., flex-in/flex-out hours, custom weekly patterns like 4 days on/3 off)
     // so that the organization can accommodate diverse work styles.
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Get('schedule')
     async getAllSchedule():Promise<ScheduleRuleDocument[]> {
         return await this.timeManagementService.getAllSchedule()
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Get('schedule/:id')
     async getSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.getSchedule(id)
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Put('schedule/:id')
     async updateSchedule(@Param('id') id:string,@Body()data: UpdateScheduleRuleDto):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.updateSchedule(id,data);
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Post('schedule')
     async createSchedule(@Body()data: CreateScheduleRuleDto):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.createSchedule(data);
     }
 
-    @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Delete('schedule/:id')
     async deleteSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument>{
         return await this.timeManagementService.deleteSchedule(id);
@@ -310,9 +341,80 @@ export class TimeManagementController {
         return await this.timeManagementService.deleteOvertimeRule(id);
     }
 
+    //
+    //
+    //
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('/attendance')
+    async getAllAttendance() :Promise<AttendanceRecordDocument[]>{
+        return await this.timeManagementService.getAllAttendance();
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('attendance/:id')
+    async getAttendance(@Param('id') id:string):Promise<AttendanceRecordDocument > {
+        return await this.timeManagementService.getAttendance(id)
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Put('attendance/:id')
+    async updateAttendance(@Param('id') id:string,@Body()data: UpdateAttendanceRecordDto):Promise<AttendanceRecordDocument > {
+        return await this.timeManagementService.updateAttendance(id,data);
+    }
+
+    @ApiBearerAuth('access_token') @All() @UseGuards(AuthGuard, authorizationGuard)
+    @Post('attendance')
+    async createAttendance(@Body()data: CreateAttendanceRecordDto):Promise<AttendanceRecordDocument > {
+        const n = await this.timeManagementService.createAttendance(data);
+        return n
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Delete('attendance/:id')
+    async deleteAttendance(@Param('id') id:string) : Promise<AttendanceRecordDocument > {
+        return await this.timeManagementService.deleteAttendance(id);
+    }
+
+    //
+    //
+    //
+
+    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('/attendance')
+    async getAllTimeException() :Promise<TimeExceptionDocument[]>{
+        return await this.timeManagementService.getAllTimeException();
+    }
+
+    Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Get('attendance/:id')
+    async getTimeException(@Param('id') id:string):Promise<TimeExceptionDocument > {
+        return await this.timeManagementService.getTimeException(id)
+    }
+
+    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Put('attendance/:id')
+    async updateTimeException(@Param('id') id:string,@Body()data: UpdateTimeExceptionDto):Promise<TimeExceptionDocument > {
+        return await this.timeManagementService.updateTimeException(id,data);
+    }
+
+    @All() @UseGuards(AuthGuard, authorizationGuard)
+    @Post('attendance')
+    async createTimeException(@Body()data: CreateTimeExceptionDto):Promise<TimeExceptionDocument > {
+        const n = await this.timeManagementService.createTimeException(data);
+        return n
+    }
+
+    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Delete('attendance/:id')
+    async deleteTimeException(@Param('id') id:string) : Promise<TimeExceptionDocument > {
+        return await this.timeManagementService.deleteTimeException(id);
+    }
+
     //As a System Admin/HR Admin
     // I want leave or time requests to escalate automatically
     // if not reviewed before the monthly payroll cut-off date so that payroll processing is not delayed.
+
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/escalate-pending-requests')
     async escalatePendingRequests() : Promise<{message:string}> {

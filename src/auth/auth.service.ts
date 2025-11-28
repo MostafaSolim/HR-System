@@ -1,7 +1,7 @@
 import {
     ConflictException,
     Injectable,
-    NotFoundException,
+    NotFoundException, OnModuleInit,
     UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
@@ -9,7 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { RegisterRequestDto } from './dto/RegisterRequestDto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { AuthUser, AuthUserDocument } from './models/auth-user.schema';
+import {AuthUser, AuthUserDocument, EXAMPLE_AUTH_USERS} from './models/auth-user.schema';
 
 type SignInResponse = {
     access_token: string;
@@ -17,12 +17,34 @@ type SignInResponse = {
 };
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
     constructor(
         @InjectModel(AuthUser.name)
         private readonly authUserModel: Model<AuthUserDocument>,
         private readonly jwtService: JwtService,
     ) {}
+
+    // Seems vibe-coded... kinda is, but also, kinda partly my idea... trust
+    async onModuleInit() {
+        const seedEnv = process.env.SEED_EXAMPLE_USERS?.toLowerCase();
+
+        if (seedEnv === 'false') {
+            console.log('[Auth] Seeder disabled via SEED_EXAMPLE_USERS=false');
+            return;
+        }
+
+        if (process.env.NODE_ENV === 'production' && seedEnv !== 'true') {
+            console.log('[Auth] Production environment: seeding skipped. Set SEED_EXAMPLE_USERS=true to force.');
+            return;
+        }
+
+        try {
+            await this.seedExampleUsers();
+        } catch (err) {
+            console.error('[Auth] Seeder failed', err);
+        }
+    }
+
 
     async register(user: RegisterRequestDto): Promise<string> {
         const existingUser = await this.authUserModel.findOne({ email: user.email });
@@ -66,31 +88,20 @@ export class AuthService {
         };
     }
 
-    async ensureAdminUser(options?: {
-        email?: string;
-        password?: string;
-        role?: string;
-    }) {
-        const email = options?.email ?? 'hradmin@example.com';
-        const password = options?.password ?? 'ChangeMe123!';
-        const role = options?.role ?? 'HR_ADMIN';
-
-        const existing = await this.authUserModel.findOne({ email });
-        if (existing) {
-            return;
+    private async seedExampleUsers() {
+        for (const u of EXAMPLE_AUTH_USERS) {
+            const email = (u.email || '').toLowerCase();
+            if (!email) continue;
+            const exists = await this.authUserModel.findOne({ email });
+            if (exists) continue;
+            const hashed = await bcrypt.hash(u.password, 10);
+            await this.authUserModel.create({
+                name: u.name ?? '',
+                email,
+                password: hashed,
+                role: u.role,
+            });
         }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        await this.authUserModel.create({
-            email,
-            password: hashedPassword,
-            name: 'Default HR Admin',
-            role,
-        });
-
-        console.warn(
-            `[Auth] Seeded default admin user (${email}) with role ${role}. Please change the password immediately.`,
-        );
+        console.warn('[Auth] Example users ensured in DB.');
     }
 }

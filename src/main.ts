@@ -77,11 +77,7 @@ app.useGlobalPipes(new ValidationPipe({
   );
 
   const authService = app.get(AuthService);
-  await authService.ensureAdminUser({
-    email: process.env.DEFAULT_ADMIN_EMAIL,
-    password: process.env.DEFAULT_ADMIN_PASSWORD,
-    role: process.env.DEFAULT_ADMIN_ROLE,
-  });
+
     SwaggerModule.setup('api', app, document, {
         swaggerOptions: {
             requestInterceptor: (request) => {

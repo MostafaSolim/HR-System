@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from '../models/holiday.schema';
-import { CreateHolidayDTO, UpdateHolidayDTO } from '../dtos/attendance.dto';
+import { CreateAttendanceRecordDto, CreateHolidayDTO, PunchDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateTimeExceptionDto } from '../dtos/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from '../dtos/shift.dto';
 import { Shift, ShiftDocument } from '../models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from '../models/shift-assignment.schema';
@@ -13,6 +13,8 @@ import { ShiftTypeDocument } from '../models/shift-type.schema';
 import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
 import { ShiftAssignmentStatus } from '../models/enums';
 import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto';
+import {AttendanceRecordDocument} from "../models/attendance-record.schema";
+import { TimeExceptionDocument } from '../models/time-exception.schema';
 
 function combine(date: Date, time: string): Date {
     const [h, m] = time.split(':').map(Number);
@@ -42,6 +44,41 @@ function validateScheduleRulePattern(pattern: string) {
     
 }
 
+function roundTime(date: Date, intervalMinutes: number, mode: 'nearest' | 'ceil' | 'floor'): Date {
+  const ms = intervalMinutes * 60 * 1000;
+  const timestamp = date.getTime();
+
+  let r: number;
+
+  if (mode === 'nearest') {r = Math.round(timestamp / ms) * ms;}
+  else if (mode === 'ceil') {r = Math.ceil(timestamp / ms) * ms;}
+  else {r = Math.floor(timestamp / ms) * ms;}
+
+  return new Date(r);
+}
+
+function applyHRRulesToPunches(punches: PunchDto[]): PunchDto[] {
+  if (!punches || punches.length === 0) return punches;
+
+  const snapIntervalThingy = 15;
+  const sorted = [...punches].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+
+  if (sorted[0].type === 'IN') {
+    sorted[0].time = roundTime(new Date(sorted[0].time), snapIntervalThingy, 'floor');
+  }
+
+  if (sorted[sorted.length - 1].type === 'OUT') {
+    sorted[sorted.length - 1].time = roundTime(new Date(sorted[sorted.length - 1].time), snapIntervalThingy, 'ceil');
+  }
+
+  for (let i = 1; i < sorted.length - 1; i++) {
+    sorted[i].time = roundTime(new Date(sorted[i].time), snapIntervalThingy, 'nearest');
+  }
+
+  return sorted;
+}
+
+
 @Injectable()
 export class TimeManagementService {
     constructor(
@@ -51,6 +88,8 @@ export class TimeManagementService {
         @InjectModel('ScheduleRule') private readonly scheduleRuleModel: Model<ScheduleRuleDocument>,
         @InjectModel('ShiftType') private readonly shiftTypeModel: Model<ShiftTypeDocument>,
         @InjectModel('OvertimeRule') private readonly overtimeModel: Model<OvertimeRuleDocument>,
+        @InjectModel('AttendanceRecord') private readonly attendanceRecordModel: Model<AttendanceRecordDocument>,
+        @InjectModel('TimeException') private readonly timeExceptionModel: Model<TimeExceptionDocument>,
     ) {}
 
     //
@@ -216,39 +255,79 @@ export class TimeManagementService {
 
     async getShiftAssignmentByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
         const s = await this.shiftAssignmentModel
-        .find({ departmentId: new Types.ObjectId(d) })
-        .populate('shiftId');
+            .find({ departmentId: new Types.ObjectId(d) })
+            .populate('shiftId');
 
-    for (const bro of s) {
-        handleShiftAssignment(bro);
-        await bro.save();           
-    }
+        for (const bro of s) {
+            handleShiftAssignment(bro);
+            await bro.save();
+        }
         return s
     }
 
     async getShiftAssignmentByEmployee(d: string): Promise<ShiftAssignmentDocument[]> {
         const s = await this.shiftAssignmentModel
-        .find({ employeeId: new Types.ObjectId(d) })
-        .populate('shiftId');
+            .find({ employeeId: new Types.ObjectId(d) })
+            .populate('shiftId');
 
-    for (const bro of s) {
-        handleShiftAssignment(bro);
-        await bro.save();           
-    }
+        for (const bro of s) {
+            handleShiftAssignment(bro);
+            await bro.save();
+        }
         return s
     }
 
     async getShiftAssignmentByPosition(d: string): Promise<ShiftAssignmentDocument[]> {
         const s = await this.shiftAssignmentModel
-        .find({ positionId: new Types.ObjectId(d) })
-        .populate('shiftId');
+            .find({ positionId: new Types.ObjectId(d) })
+            .populate('shiftId');
 
-    for (const bro of s) {
-        handleShiftAssignment(bro);
-        await bro.save();           
-    }
+        for (const bro of s) {
+            handleShiftAssignment(bro);
+            await bro.save();
+        }
         return s
     }
+
+    //
+    //
+    //
+
+    /*async getAllShiftAssignmentByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
+        const s = await this.shiftAssignmentModel
+            .find({ departmentId: new Types.ObjectId(d) })
+            .populate('shiftId');
+
+        for (const bro of s) {
+            handleShiftAssignment(bro);
+            await bro.save();
+        }
+        return s
+    }
+
+    async getAllShiftAssignmentByEmployee(d: string): Promise<ShiftAssignmentDocument[]> {
+        const s = await this.shiftAssignmentModel
+            .find({ employeeId: new Types.ObjectId(d) })
+            .populate('shiftId');
+
+        for (const bro of s) {
+            handleShiftAssignment(bro);
+            await bro.save();
+        }
+        return s
+    }
+
+    async getAllShiftAssignmentByPosition(d: string): Promise<ShiftAssignmentDocument[]> {
+        const s = await this.shiftAssignmentModel
+            .find({ positionId: new Types.ObjectId(d) })
+            .populate('shiftId');
+
+        for (const bro of s) {
+            handleShiftAssignment(bro);
+            await bro.save();
+        }
+        return s
+    }*/
   
     //
     //
@@ -471,6 +550,115 @@ export class TimeManagementService {
 
         return deleted;
     }
+
+    //
+    //
+    //
+
+    async getAllAttendance(): Promise<AttendanceRecordDocument[]> {
+        return this.attendanceRecordModel.find().exec();
+    }
+
+    async getAttendance(id: string): Promise<AttendanceRecordDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('attendance record with id ${id} not found');
+
+        const record = await this.attendanceRecordModel.findById(id).exec();
+        if (!record)
+            throw new NotFoundException('attendance record with id ${id} not found');
+
+        return record;
+    }
+
+    async createAttendance(data: CreateAttendanceRecordDto,): Promise<AttendanceRecordDocument> {
+        if (data.punches) //otherwise the compiler yells at me
+            data.punches = applyHRRulesToPunches(data.punches);
+        const record = new this.attendanceRecordModel(data);
+        return record.save();
+    }
+
+    async updateAttendance(id: string,data: UpdateAttendanceRecordDto,): Promise<AttendanceRecordDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('attendance record with id ${id} not found');
+
+        if(data.punches) //read the thing above
+            data.punches = applyHRRulesToPunches(data.punches); //either nest or ts was being a cry baby w idk why
+
+        const updated = await this.attendanceRecordModel.findByIdAndUpdate(id, data, {
+            new: true,
+        });
+
+        if (!updated)
+            throw new NotFoundException('attendance record with id ${id} not found');
+    
+        return updated;
+    }
+
+    async deleteAttendance(id: string): Promise<AttendanceRecordDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('attendance record with id ${id} not found');
+
+        const deleted = await this.attendanceRecordModel.findByIdAndDelete(id);
+
+        if (!deleted)
+            throw new NotFoundException('attendance record with id ${id} not found');
+
+        return deleted;
+    }
+
+    //
+    //
+    //
+
+    async getAllTimeException(): Promise<TimeExceptionDocument[]> {
+        return this.timeExceptionModel.find().exec();
+    }
+
+    async getTimeException(id: string): Promise<TimeExceptionDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Time Exception with id ${id} not found');
+
+        const record = await this.timeExceptionModel.findById(id).exec();
+        if (!record)
+            throw new NotFoundException('Time Exception with id ${id} not found');
+
+        return record;
+    }
+
+    async createTimeException(data: CreateAttendanceRecordDto,): Promise<TimeExceptionDocument> {
+        const record = new this.timeExceptionModel(data);
+        return record.save();
+    }
+
+    async updateTimeException(id: string,data: UpdateTimeExceptionDto,): Promise<TimeExceptionDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Time Exception with id ${id} not found');
+
+        const updated = await this.timeExceptionModel.findByIdAndUpdate(id, data, {
+            new: true,
+        });
+
+        if (!updated)
+            throw new NotFoundException('Time Exception with id ${id} not found');
+    
+        return updated;
+    }
+
+    async deleteTimeException(id: string): Promise<TimeExceptionDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Time Exception with id ${id} not found');
+
+        const deleted = await this.timeExceptionModel.findByIdAndDelete(id);
+
+        if (!deleted)
+            throw new NotFoundException('Time Exception with id ${id} not found');
+
+        return deleted;
+    }
+
+    //
+    //
+    //
 
     async escalatePendingRequests() : Promise<{message:string}> {
         // this is ay kalam
