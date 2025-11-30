@@ -196,7 +196,7 @@ export class TimeManagementController {
     @Get('/shifts')
     async getAllShifts(): Promise<ShiftDTO[]> {
     const shifts = await this.timeManagementService.getAllShifts();
-        return shifts.map(s => new ShiftDTO(s)); // convert documents → DTOs
+        return shifts.map(s => new ShiftDTO(s));
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)

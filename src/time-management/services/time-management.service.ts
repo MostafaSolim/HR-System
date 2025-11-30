@@ -16,6 +16,44 @@ import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto'
 import {AttendanceRecordDocument} from "../models/attendance-record.schema";
 import { TimeExceptionDocument } from '../models/time-exception.schema';
 
+const overtimeRulesConfig = {
+    'Standard Overtime': { multiplier: 1.5, minHours: 8, maxHours: 12 },
+    'Weekend Overtime': { multiplier: 2, minHours: 0, maxHours: 16 },
+    'Holiday Overtime': { multiplier: 3, minHours: 0, maxHours: 24 },
+};
+
+function calculateOvertime(employeeHours: number, rule: OvertimeRuleDocument): number {
+    const config = overtimeRulesConfig[rule.name];
+    if (!config) throw new Error(`No calculation config for rule ${rule.name}`);
+
+    let overtime = 0;
+    if (employeeHours > (config.minHours || 0)) {
+        overtime = (employeeHours - (config.minHours || 0)) * config.multiplier;
+    }
+
+    if (config.maxHours && overtime > config.maxHours) {
+        overtime = config.maxHours;
+    }
+
+    return overtime;
+}
+
+async function handleDeletingShifts(startDate: Date, endDate: Date){
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    let current = new Date(start);
+
+    while (current <= end) {
+        const shifts = await this.getAllShifts();
+        if (shifts && shifts.length > 0) {
+            for (const shift of shifts) {
+                await this.deleteShift(shift._id.toString());
+            }
+        }
+        current.setDate(current.getDate() + 1);
+    }
+}
+
 function combine(date: Date, time: string): Date {
     const [h, m] = time.split(':').map(Number);
     const d = new Date(date);
@@ -127,6 +165,10 @@ export class TimeManagementService {
 
         if (!updatedHoliday) {
             throw new NotFoundException('Holiday with id ${id} not found');}
+
+        if(updatedHoliday.startDate && updatedHoliday.endDate)
+            handleDeletingShifts(updatedHoliday.startDate, updatedHoliday.endDate)
+
         return updatedHoliday;
     }
 
@@ -250,24 +292,8 @@ export class TimeManagementService {
         if(!newHoliday || !newHoliday.startDate || !newHoliday.endDate)
             throw new NotFoundException('Could not create holiday');
 
-    const start = new Date(newHoliday.startDate);
-    const end = new Date(newHoliday.endDate);
-    let current = new Date(start);
-
-    while (current <= end) {
-        const shifts = await this.getAllShifts();
-        if (shifts && shifts.length > 0) {
-            for (const shift of shifts) {
-                await this.deleteShift(shift._id.toString());
-            }
-        }
-        current.setDate(current.getDate() + 1);
-    }
-
-
-
-
-        return newHoliday.save();
+    handleDeletingShifts(newHoliday.startDate, newHoliday.endDate)
+    return newHoliday.save();
     }
 
     // ===========================================
@@ -552,6 +578,38 @@ export class TimeManagementService {
         return type;
     }
 
+    async getOvertimeRuleCalculation(type:OvertimeRuleDocument, employeeId:string):Promise<number> {
+        if(!type) throw new NotFoundException('Overtime thing with id ${id} not found');
+        const attendance = await this.getEmployeeAttendanceRecord(employeeId)
+        if(!attendance)
+            throw new NotFoundException("I hate seeing errors brdo, Employee has no attendance???")
+        const n = attendance.totalWorkMinutes/60
+        const res = calculateOvertime(n,type)
+        return res
+    }
+
+    //
+    //
+    //
+
+    async getEmployeeAttendanceRecord(employeeId: string): Promise<AttendanceRecordDocument> {
+        const objectId = new Types.ObjectId(employeeId);
+        const attendance = await this.attendanceRecordModel
+            .findOne({ objectId }).exec();
+
+        if (!attendance) {
+            console.log("No attendance record found for this employee");
+            throw new NotFoundException("No attendance record found for this employee");
+        }
+
+        console.log("Attendance record:", attendance);
+        return attendance;
+    }
+
+    //
+    //
+    //
+
     async createOvertimeRule(data: CreateOvertimeRuleDto): Promise<OvertimeRuleDocument> {
         const bro = new this.overtimeModel(data);
         return await bro.save();
@@ -560,7 +618,8 @@ export class TimeManagementService {
     async updateOvertimeRule(id:string,data: UpdateOvertimeRuleDto): Promise<OvertimeRuleDocument> {
         if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
         const updated = await this.overtimeModel.findByIdAndUpdate(id,data,{ new: true })
-        if(!  updated) throw new NotFoundException('Overtime thing with id ${id} not found');
+        if(!updated) throw new NotFoundException('Overtime thing with id ${id} not found');
+        
         return updated;
     }
 
@@ -592,7 +651,7 @@ export class TimeManagementService {
     }
 
     async createAttendance(data: CreateAttendanceRecordDto,): Promise<AttendanceRecordDocument> {
-        if (data.punches) //otherwise the compiler yells at me
+        if (data.punches)
             data.punches = applyHRRulesToPunches(data.punches);
         const record = new this.attendanceRecordModel(data);
         return record.save();
@@ -602,7 +661,7 @@ export class TimeManagementService {
         if (!mongoose.Types.ObjectId.isValid(id))
             throw new NotFoundException('attendance record with id ${id} not found');
 
-        if(data.punches) //read the thing above
+        if(data.punches) //read the thing above - present me has no idea why past me wrote this
             data.punches = applyHRRulesToPunches(data.punches); //either nest or ts was being a cry baby w idk why
 
         const updated = await this.attendanceRecordModel.findByIdAndUpdate(id, data, {

@@ -75,15 +75,6 @@ export class UpdateAttendanceRecordDto {
   @IsOptional()
   punches?: UpdatePunchDto[];
 
-  @IsNumber()
-  @Min(0)
-  @IsOptional()
-  totalWorkMinutes?: number;
-
-  @IsBoolean()
-  @IsOptional()
-  hasMissedPunch?: boolean;
-
   @IsArray()
   @IsMongoId({ each: true })
   @IsOptional()
