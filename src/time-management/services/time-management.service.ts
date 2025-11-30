@@ -15,6 +15,7 @@ import { ShiftAssignmentStatus } from '../models/enums';
 import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto';
 import {AttendanceRecordDocument} from "../models/attendance-record.schema";
 import { TimeExceptionDocument } from '../models/time-exception.schema';
+import { AssignmentStatus } from '../../organization-structure/enums/organization-structure.enums';
 
 const overtimeRulesConfig = {
     'Standard Overtime': { multiplier: 1.5, minHours: 8, maxHours: 12 },
@@ -38,45 +39,12 @@ function calculateOvertime(employeeHours: number, rule: OvertimeRuleDocument): n
     return overtime;
 }
 
-async function handleDeletingShifts(startDate: Date, endDate: Date){
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    let current = new Date(start);
-
-    while (current <= end) {
-        const shifts = await this.getAllShifts();
-        if (shifts && shifts.length > 0) {
-            for (const shift of shifts) {
-                await this.deleteShift(shift._id.toString());
-            }
-        }
-        current.setDate(current.getDate() + 1);
-    }
-}
-
 function combine(date: Date, time: string): Date {
     const [h, m] = time.split(':').map(Number);
     const d = new Date(date);
     d.setHours(h, m, 0, 0);
     return d;
 }
-
-async function handleShiftAssignment(bro: ShiftAssignmentDocument) {
-    const now = new Date();
-
-    if (bro.endDate && bro.endDate <= now && bro.status !== ShiftAssignmentStatus.EXPIRED) {
-        bro.status = ShiftAssignmentStatus.EXPIRED;
-    }
-
-    if (!bro.startDate || !bro.endDate)
-        throw new BadRequestException('Shift assignment must have startDate and endDate');
-
-    if (bro.startDate.getTime() >= bro.endDate.getTime())
-        throw new BadRequestException('Shift start date must be before end date');
-
-    return bro;
-}
-
 
 function validateScheduleRulePattern(pattern: string) {
     
@@ -131,6 +99,67 @@ export class TimeManagementService {
         @InjectModel('TimeException') private readonly timeExceptionModel: Model<TimeExceptionDocument>,
     ) {}
 
+    async handleShiftStatus(assignment: ShiftAssignmentDocument,referenceDate: Date = new Date()): Promise<ShiftAssignmentDocument> {
+
+  if (!assignment.startDate || !assignment.endDate) {
+    throw new BadRequestException('Shift assignment must have startDate and endDate');
+  }
+
+  const now = referenceDate;
+
+    const expired = ShiftAssignmentStatus.EXPIRED
+    const pending = ShiftAssignmentStatus.PENDING
+    const approved = ShiftAssignmentStatus.APPROVED
+
+  if (assignment.endDate.getTime() < now.getTime() && assignment.status !== 'EXPIRED') {
+    assignment.status = expired;
+  }
+
+  else if (assignment.startDate.getTime() > now.getTime() && assignment.status !== 'PENDING') {
+    assignment.status = pending;
+  }
+
+  else if (assignment.startDate.getTime() <= now.getTime() &&
+           assignment.endDate.getTime() >= now.getTime() &&
+           assignment.status !== 'APPROVED') {
+    assignment.status = approved;
+  }
+
+  return assignment;
+}
+
+
+    async handleDeletingShifts(startDate: Date, endDate: Date){
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    let current = new Date(start);
+
+    while (current <= end) {
+    const shifts = await this.getAllShifts();
+    if (shifts && shifts.length > 0) {
+        for (const shift of shifts) {
+            await this.deleteShift(shift._id.toString());
+        }
+    }
+    current.setDate(current.getDate() + 1);
+    }
+    }
+
+    async handleShiftAssignment(bro: ShiftAssignmentDocument) {
+        const now = new Date();
+
+        if (bro.endDate && bro.endDate <= now && bro.status !== ShiftAssignmentStatus.EXPIRED) {
+            bro.status = ShiftAssignmentStatus.EXPIRED;
+        }
+
+        if (!bro.startDate || !bro.endDate)
+            throw new BadRequestException('Shift assignment must have startDate and endDate');
+
+        if (bro.startDate.getTime() >= bro.endDate.getTime())
+            throw new BadRequestException('Shift start date must be before end date');
+        return bro;
+}
+
     //
     //
     //
@@ -167,7 +196,7 @@ export class TimeManagementService {
             throw new NotFoundException('Holiday with id ${id} not found');}
 
         if(updatedHoliday.startDate && updatedHoliday.endDate)
-            handleDeletingShifts(updatedHoliday.startDate, updatedHoliday.endDate)
+            this.handleDeletingShifts(updatedHoliday.startDate, updatedHoliday.endDate)
 
         return updatedHoliday;
     }
@@ -292,7 +321,7 @@ export class TimeManagementService {
         if(!newHoliday || !newHoliday.startDate || !newHoliday.endDate)
             throw new NotFoundException('Could not create holiday');
 
-    handleDeletingShifts(newHoliday.startDate, newHoliday.endDate)
+    this.handleDeletingShifts(newHoliday.startDate, newHoliday.endDate)
     return newHoliday.save();
     }
 
@@ -306,7 +335,8 @@ export class TimeManagementService {
             .populate('shiftId');
 
         for (const bro of s) {
-            handleShiftAssignment(bro);
+            this.handleShiftAssignment(bro);
+            this.handleShiftStatus(bro)
             await bro.save();
         }
         return s
@@ -318,7 +348,7 @@ export class TimeManagementService {
             .populate('shiftId');
 
         for (const bro of s) {
-            handleShiftAssignment(bro);
+            this.handleShiftAssignment(bro);
             await bro.save();
         }
         return s
@@ -330,7 +360,7 @@ export class TimeManagementService {
             .populate('shiftId');
 
         for (const bro of s) {
-            handleShiftAssignment(bro);
+            this.handleShiftAssignment(bro);
             await bro.save();
         }
         return s
@@ -384,21 +414,21 @@ export class TimeManagementService {
         let bro = new this.shiftAssignmentModel(shiftData);
         if(!bro)
             throw new NotFoundException('Could not create shift assignment for this employee');
-        handleShiftAssignment(bro);
+        this.handleShiftAssignment(bro);
         return bro.save();
     }
 
     async createShiftAssignmentByEmployee(shiftData: CreateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
         const bro = new this.shiftAssignmentModel(shiftData);
         if(!bro) throw new NotFoundException('Could not create shift assignment for this employee');
-        handleShiftAssignment(bro);
+        this.handleShiftAssignment(bro);
         return bro.save();
     }
 
     async createShiftAssignmentByPosition(shiftData: CreateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
         const bro = new this.shiftAssignmentModel(shiftData);
         if(!bro) throw new NotFoundException('Could not create shift assignment for this position');
-        handleShiftAssignment(bro);
+        this.handleShiftAssignment(bro);
         return bro.save();
     }
 
@@ -417,7 +447,7 @@ export class TimeManagementService {
 
     if (!updated) {throw new Error('Shift assignment not found');}
 
-    handleShiftAssignment(updated);
+    this.handleShiftAssignment(updated);
 
     return updated;
     }
@@ -433,7 +463,7 @@ export class TimeManagementService {
 
     if (!updated) {throw new Error('Shift assignment not found');}
 
-    handleShiftAssignment(updated);
+    this.handleShiftAssignment(updated);
 
     return updated;
     }
@@ -444,7 +474,7 @@ export class TimeManagementService {
         const updated = await this.shiftAssignmentModel.findOneAndUpdate(
         { positionId: new Types.ObjectId(id) },updateData,{ new: true });
     if (!updated) {throw new Error('Shift assignment not found');}
-    handleShiftAssignment(updated);
+    this.handleShiftAssignment(updated);
     return updated;
     }
 
@@ -574,7 +604,7 @@ export class TimeManagementService {
     async getOvertimeRule(id:string):Promise<OvertimeRuleDocument> {
         if(!mongoose.Types.ObjectId.isValid(id)) throw new NotFoundException('Overtime thing with id ${id} not found');
         const type = await this.overtimeModel.findById(id)
-        if(!type) throw new NotFoundException('Overtime thing with id ${id} not found');
+        if(!type)  throw new NotFoundException('Overtime thing with id ${id} not found');
         return type;
     }
 
