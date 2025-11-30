@@ -1,5 +1,5 @@
-import { HolidayType, PunchPolicy, TimeExceptionStatus, TimeExceptionType } from '../models/enums';
-import { IsArray, ValidateNested, IsDate, IsBoolean, IsDateString, IsEnum, IsMongoId, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { CorrectionRequestStatus, HolidayType, PunchPolicy, TimeExceptionStatus, TimeExceptionType } from '../models/enums';
+import { IsArray, ValidateNested, IsDate, IsBoolean, IsDateString, IsEnum, IsMongoId, IsNumber, IsOptional, IsString, Min, IsNotEmpty } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -273,3 +273,32 @@ export class UpdateLatenessRuleDto {
   active?: boolean;
 }
 
+export class CreateAttendanceCorrectionRequestDto {
+    @IsNotEmpty()
+    employeeId: Types.ObjectId;
+
+    @IsNotEmpty()
+    attendanceRecord: Types.ObjectId;
+
+    @IsOptional()
+    reason?: string;
+}
+
+export class UpdateAttendanceCorrectionRequestDto {
+    @IsOptional()
+    reason?: string;
+
+    @IsOptional()
+    @IsEnum(CorrectionRequestStatus)
+    status?: CorrectionRequestStatus;
+}
+
+export class AttendanceCorrectionRequestDto {
+    employeeId: Types.ObjectId;
+    attendanceRecord: Types.ObjectId;
+    reason?: string;
+    status: CorrectionRequestStatus;
+    _id: Types.ObjectId;
+    createdAt?: Date;
+    updatedAt?: Date;
+}

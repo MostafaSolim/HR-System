@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from '../models/holiday.schema';
-import { CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, PunchDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from '../dtos/attendance.dto';
+import { CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from '../dtos/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from '../dtos/shift.dto';
 import { Shift, ShiftDocument } from '../models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from '../models/shift-assignment.schema';
@@ -11,18 +11,60 @@ import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from '../dtos/schedule.d
 import { ScheduleRuleDocument } from '../models/schedule-rule.schema';
 import { ShiftTypeDocument } from '../models/shift-type.schema';
 import { OvertimeRuleDocument } from '../models/overtime-rule.schema';
-import { ShiftAssignmentStatus } from '../models/enums';
+import { CorrectionRequestStatus, ShiftAssignmentStatus } from '../models/enums';
 import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto';
 import {AttendanceRecordDocument} from "../models/attendance-record.schema";
 import { TimeExceptionDocument } from '../models/time-exception.schema';
 import { AssignmentStatus } from '../../organization-structure/enums/organization-structure.enums';
 import { LatenessRuleDocument } from '../models/lateness-rule.schema';
+import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from '../models/attendance-correction-request.schema';
 
 const overtimeRulesConfig = {
     'Standard Overtime': { multiplier: 1.5, minHours: 8, maxHours: 12 },
     'Weekend Overtime': { multiplier: 2, minHours: 0, maxHours: 16 },
     'Holiday Overtime': { multiplier: 3, minHours: 0, maxHours: 24 },
 };
+
+function buildDateFromTime(timeStr: string, date: Date): Date {
+    const [hours, minutes] = timeStr.split(':').map(Number);
+
+    const d = new Date(date);
+    d.setHours(hours);
+    d.setMinutes(minutes);
+    d.setSeconds(0);
+    d.setMilliseconds(0);
+    return d;
+}
+
+function calculateLateness(punchIn: Date,shiftStart: Date,totalGrace: number): number {
+    const graceEnd = new Date(shiftStart.getTime() + totalGrace * 60000);
+    if (punchIn <= graceEnd)
+        return 0;
+
+    return Math.floor((punchIn.getTime() - graceEnd.getTime()) / 60000);
+}
+
+
+function detectMissedPunch(punches: PunchDto[]): { missed: boolean, reason: string } {
+  if (!punches || punches.length === 0) {
+    return { missed: true, reason: 'No punches for this day' };
+  }
+
+  const hasIn = punches.some(p => p.type === 'IN');
+  const hasOut = punches.some(p => p.type === 'OUT');
+
+  if (!hasIn && !hasOut) {
+    return { missed: true, reason: 'Missing IN and OUT punches' };
+  }
+  if (!hasIn) {
+    return { missed: true, reason: 'Missing IN punch' };
+  }
+  if (!hasOut) {
+    return { missed: true, reason: 'Missing OUT punch' };
+  }
+
+  return { missed: false, reason: '' };
+}
 
 function calculateOvertime(employeeHours: number, rule: OvertimeRuleDocument): number {
     const config = overtimeRulesConfig[rule.name];
@@ -98,7 +140,8 @@ export class TimeManagementService {
         @InjectModel('OvertimeRule') private readonly overtimeModel: Model<OvertimeRuleDocument>,
         @InjectModel('AttendanceRecord') private readonly attendanceRecordModel: Model<AttendanceRecordDocument>,
         @InjectModel('TimeException') private readonly timeExceptionModel: Model<TimeExceptionDocument>,
-        @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>
+        @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>,
+        @InjectModel('AttendanceCorrectionRequest') private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
     ) {}
 
     async handleShiftStatus(assignment: ShiftAssignmentDocument,referenceDate: Date = new Date()): Promise<ShiftAssignmentDocument> {
@@ -130,8 +173,9 @@ export class TimeManagementService {
   return assignment;
 }
 
-
-
+async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<number> {
+    return lateMinutes * ratePerMinute;
+}
 
     async handleDeletingShifts(startDate: Date, endDate: Date){
     const start = new Date(startDate);
@@ -245,13 +289,21 @@ export class TimeManagementService {
     }
 
 
-    async getAllExpiredShifts(): Promise<ShiftDocument[]> {
-        const today = new Date();
-        return this.shiftModel.find({
-            endTime: { $lt: today },
-            status: 'Expired',
-        });
+    async getAllExpiredShifts(): Promise<ShiftAssignmentDocument[]> {
+    const today = new Date();
+        const expiredAssignments = await this.shiftAssignmentModel.find({
+            endDate: { $lt: today },
+            status: { $ne: ShiftAssignmentStatus.EXPIRED },
+        }).populate('shiftId').exec();
+
+        for (const assignment of expiredAssignments) {
+            assignment.status = ShiftAssignmentStatus.EXPIRED;
+            await assignment.save();
+        }
+
+        return expiredAssignments;
     }
+
 
     async createShift(dto: CreateShiftDto): Promise<ShiftDocument> {
         const newShift = new this.shiftModel(dto);
@@ -723,6 +775,40 @@ export class TimeManagementService {
     //
     //
 
+    private calculateLateness(punchIn: Date, shiftStart: Date, totalGrace: number): number {
+        const graceEnd = new Date(shiftStart.getTime() + totalGrace * 60000);
+
+        if (punchIn <= graceEnd) return 0;
+
+        return Math.floor((punchIn.getTime() - graceEnd.getTime()) / 60000);
+    }
+
+    private buildDateFromTime(timeStr: string, date: Date): Date {
+        const [hours, minutes] = timeStr.split(':').map(Number);
+
+        const d = new Date(date);
+        d.setHours(hours, minutes, 0, 0);
+        return d;
+    }
+
+
+
+    async computeLateness(punchIn: Date, shift: ShiftDocument) {
+        const rule = await this.latenessRuleModel.findOne({ active: true });
+        if (!rule) return { lateMinutes: 0, deduction: 0 };
+
+        const shiftStart = this.buildDateFromTime(shift.startTime, punchIn);
+        const totalGrace = shift.graceInMinutes + rule.gracePeriodMinutes;
+        const lateMinutes = this.calculateLateness(punchIn, shiftStart, totalGrace);
+        const deduction = this.calculateDeduction(lateMinutes,rule.deductionForEachMinute);
+
+        return { lateMinutes, deduction };
+    }
+
+    //
+    //
+    //
+
     async getAllLateness(): Promise<LatenessRuleDocument[]> {
         return this.latenessRuleModel.find().exec();
     }
@@ -765,6 +851,56 @@ export class TimeManagementService {
 
         if (!deleted)
             throw new NotFoundException('lateness rule with id ${id} not found');
+
+        return deleted;
+    }
+
+    //
+    //
+    //
+
+    async getAllAttendanceCorrection(): Promise<AttendanceCorrectionRequestDocument[]> {
+        return this.attendanceCorrectionModel.find().exec();
+    }
+
+    async getAttendanceCorrection(id: string): Promise<AttendanceCorrectionRequestDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('attendance correction with id ${id} not found');
+
+        const rule = await this.attendanceCorrectionModel.findById(id).exec();
+        if (!rule)
+            throw new NotFoundException('attendance correction with id ${id} not found');
+
+        return rule;
+    }
+
+    async createAttendanceCorrection(data: CreateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
+        const record = new this.attendanceCorrectionModel(data);
+        return record.save();
+    }
+
+    async updateAttendanceCorrection(id: string,data: UpdateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('attendance correction with id ${id} not found');
+
+        const updated = await this.attendanceCorrectionModel.findByIdAndUpdate(id, data, {
+            new: true,
+        });
+
+        if (!updated)
+            throw new NotFoundException('attendance correction with id ${id} not found');
+    
+        return updated;
+    }
+
+    async deleteAttendanceCorrection(id: string): Promise<AttendanceCorrectionRequestDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Attendance correction with id ${id} not found');
+
+        const deleted = await this.attendanceCorrectionModel.findByIdAndDelete(id);
+
+        if (!deleted)
+            throw new NotFoundException('Attendance correction with id ${id} not found');
 
         return deleted;
     }
@@ -827,4 +963,31 @@ export class TimeManagementService {
         // this is ay kalam
         return {message: 'Escalation process initiated.'};
     }
+
+    //
+    //
+    //
+
+    async submitAttendanceCorrection(employeeId: string,dto: CreateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
+    const newRequest = new this.attendanceCorrectionModel({
+            ...dto,
+            submittedBy: employeeId,
+            status: CorrectionRequestStatus.IN_REVIEW,
+            submittedAt: new Date(),
+        });
+        return await newRequest.save();
+    }
+
+    async approveAttendanceCorrection(requestId: string,approverId: string,approve: boolean): Promise<AttendanceCorrectionRequestDocument> {
+        if (!mongoose.Types.ObjectId.isValid(requestId))
+            throw new NotFoundException('Attendance correction request not found');
+        const request = await this.attendanceCorrectionModel.findById(requestId);
+        if (!request) throw new NotFoundException('Request not found');
+        if (request.status !== CorrectionRequestStatus.IN_REVIEW)
+            throw new BadRequestException('Request already processed');
+        request.status = approve ? CorrectionRequestStatus.APPROVED : CorrectionRequestStatus.REJECTED;
+        return request.save();
+    }
+
+
 }

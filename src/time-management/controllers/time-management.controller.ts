@@ -1,6 +1,6 @@
-import {Body, Controller, Delete, Get, Param, Post, Put, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Param, Post, Put, Req, UseGuards} from '@nestjs/common';
 import {TimeManagementService} from '../services/time-management.service';
-import {CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, CreateTimeExceptionDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto} from '../dtos/attendance.dto';
+import {CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, CreateTimeExceptionDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto} from '../dtos/attendance.dto';
 import {authorizationGuard} from '../../auth/guards/authorization-guard.service';
 import {AuthGuard} from '../../auth/guards/authentication.guard';
 import {Admins, All, Roles} from '../../auth/decorators/roles.decorator';
@@ -28,6 +28,7 @@ import {ApiBearerAuth} from '@nestjs/swagger';
 import {AttendanceRecordDocument} from "../models/attendance-record.schema";
 import { TimeExceptionDocument } from '../models/time-exception.schema';
 import { LatenessRuleDocument } from '../models/lateness-rule.schema';
+import { AttendanceCorrectionRequestDocument } from '../models/attendance-correction-request.schema';
 
 @Controller('time-management')
 export class TimeManagementController {
@@ -163,13 +164,12 @@ export class TimeManagementController {
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
-    @Roles(SystemRole.HR_MANAGER)
-    @Get('/holidays/:id')
+    @Roles(SystemRole.HR_MANAGER) @Get('/holidays/:id')
     async getHolidayById(@Param('id') id: string) {
         return await this.timeManagementService.getHolidayById(id);
     }
 
-    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/holidays')
     async createHoliday(@Body() dto: CreateHolidayDTO):Promise<HolidayDocument> {
         return await this.timeManagementService.createHoliday(dto);
@@ -235,7 +235,7 @@ export class TimeManagementController {
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('shifts/expired')
-    async getAllExpiredShifts():Promise<ShiftDocument[] > {
+    async getAllExpiredShifts():Promise<ShiftAssignmentDocument[] > {
         return await this.timeManagementService.getAllExpiredShifts();
     }
 
@@ -277,31 +277,31 @@ export class TimeManagementController {
     // (e.g., flex-in/flex-out hours, custom weekly patterns like 4 days on/3 off)
     // so that the organization can accommodate diverse work styles.
 
-    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Get('schedule')
     async getAllSchedule():Promise<ScheduleRuleDocument[]> {
         return await this.timeManagementService.getAllSchedule()
     }
 
-    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Get('schedule/:id')
     async getSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.getSchedule(id)
     }
 
-    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Put('schedule/:id')
     async updateSchedule(@Param('id') id:string,@Body()data: UpdateScheduleRuleDto):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.updateSchedule(id,data);
     }
 
-    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Post('schedule')
     async createSchedule(@Body()data: CreateScheduleRuleDto):Promise<ScheduleRuleDocument> {
         return await this.timeManagementService.createSchedule(data);
     }
 
-    @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @Roles(SystemRole.HR_MANAGER) @UseGuards(AuthGuard, authorizationGuard)
     @Delete('schedule/:id')
     async deleteSchedule(@Param('id') id:string):Promise<ScheduleRuleDocument>{
         return await this.timeManagementService.deleteSchedule(id);
@@ -359,20 +359,20 @@ export class TimeManagementController {
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
-    @Put('attendance/:id')
+    @Roles(SystemRole.HR_MANAGER,SystemRole.DEPARTMENT_HEAD) @Put('attendance/:id')
     async updateAttendance(@Param('id') id:string,@Body()data: UpdateAttendanceRecordDto):Promise<AttendanceRecordDocument > {
         return await this.timeManagementService.updateAttendance(id,data);
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
-    @Post('attendance')
+    @Roles(SystemRole.HR_MANAGER,SystemRole.DEPARTMENT_HEAD) @Post('attendance')
     async createAttendance(@Body()data: CreateAttendanceRecordDto):Promise<AttendanceRecordDocument > {
         const n = await this.timeManagementService.createAttendance(data);
         return n
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
-    @Delete('attendance/:id')
+    @Roles(SystemRole.HR_MANAGER,SystemRole.DEPARTMENT_HEAD) @Delete('attendance/:id')
     async deleteAttendance(@Param('id') id:string) : Promise<AttendanceRecordDocument > {
         return await this.timeManagementService.deleteAttendance(id);
     }
@@ -416,32 +416,32 @@ export class TimeManagementController {
     //
     //
 
-    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/attendance')
     async getAllTimeException() :Promise<TimeExceptionDocument[]>{
         return await this.timeManagementService.getAllTimeException();
     }
 
-    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('attendance/:id')
     async getTimeException(@Param('id') id:string):Promise<TimeExceptionDocument > {
         return await this.timeManagementService.getTimeException(id)
     }
 
-    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('attendance/:id')
     async updateTimeException(@Param('id') id:string,@Body()data: UpdateTimeExceptionDto):Promise<TimeExceptionDocument > {
         return await this.timeManagementService.updateTimeException(id,data);
     }
 
-    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('attendance')
     async createTimeException(@Body()data: CreateTimeExceptionDto):Promise<TimeExceptionDocument > {
         const n = await this.timeManagementService.createTimeException(data);
         return n
     }
 
-    @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Delete('attendance/:id')
     async deleteTimeException(@Param('id') id:string) : Promise<TimeExceptionDocument > {
         return await this.timeManagementService.deleteTimeException(id);
@@ -451,7 +451,36 @@ export class TimeManagementController {
     //
     //
 
-    
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Roles(SystemRole.HR_MANAGER) @Get('/attendanceCorrection')
+    async getAllAttendanceCorrection() :Promise<AttendanceCorrectionRequestDocument[]>{
+        return await this.timeManagementService.getAllAttendanceCorrection();
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Roles(SystemRole.HR_MANAGER) @Get('attendanceCorrection/:id')
+    async getAttendanceCorrection(@Param('id') id:string):Promise<AttendanceCorrectionRequestDocument> {
+        return await this.timeManagementService.getAttendanceCorrection(id)
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Roles(SystemRole.HR_MANAGER) @Put('attendanceCorrection/:id')
+    async updateAttendanceCorrection(@Param('id') id:string,@Body()data: UpdateAttendanceCorrectionRequestDto):Promise<AttendanceCorrectionRequestDocument > {
+        return await this.timeManagementService.updateAttendanceCorrection(id,data);
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Roles(SystemRole.HR_MANAGER) @Post('attendanceCorrection')
+    async createAttendanceCorrection(@Body()data: CreateAttendanceCorrectionRequestDto):Promise<AttendanceCorrectionRequestDocument > {
+        const n = await this.timeManagementService.createAttendanceCorrection(data);
+        return n
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Roles(SystemRole.HR_MANAGER) @Delete('attendanceCorrection/:id')
+    async deleteAttendanceCorrection(@Param('id') id:string) : Promise<AttendanceCorrectionRequestDocument > {
+        return await this.timeManagementService.deleteAttendanceCorrection(id);
+    }
 
     //As a System Admin/HR Admin
     // I want leave or time requests to escalate automatically
@@ -466,4 +495,12 @@ export class TimeManagementController {
     //
     //
     //
+
+    @ApiBearerAuth('access_token') @UseGuards(AuthGuard)
+    @Post('attendanceCorrection/submit')
+    async submitAttendanceCorrection(@Body() data: CreateAttendanceCorrectionRequestDto,@Req() req): Promise<AttendanceCorrectionRequestDocument> {
+    const employeeId = req.user.id;
+    return await this.timeManagementService.submitAttendanceCorrection(employeeId, data);
+}
+
 }
