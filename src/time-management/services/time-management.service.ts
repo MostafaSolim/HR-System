@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from '../models/holiday.schema';
-import { CreateAttendanceRecordDto, CreateHolidayDTO, PunchDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateTimeExceptionDto } from '../dtos/attendance.dto';
+import { CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, PunchDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from '../dtos/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from '../dtos/shift.dto';
 import { Shift, ShiftDocument } from '../models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from '../models/shift-assignment.schema';
@@ -16,6 +16,7 @@ import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from '../dtos/rules.dto'
 import {AttendanceRecordDocument} from "../models/attendance-record.schema";
 import { TimeExceptionDocument } from '../models/time-exception.schema';
 import { AssignmentStatus } from '../../organization-structure/enums/organization-structure.enums';
+import { LatenessRuleDocument } from '../models/lateness-rule.schema';
 
 const overtimeRulesConfig = {
     'Standard Overtime': { multiplier: 1.5, minHours: 8, maxHours: 12 },
@@ -97,6 +98,7 @@ export class TimeManagementService {
         @InjectModel('OvertimeRule') private readonly overtimeModel: Model<OvertimeRuleDocument>,
         @InjectModel('AttendanceRecord') private readonly attendanceRecordModel: Model<AttendanceRecordDocument>,
         @InjectModel('TimeException') private readonly timeExceptionModel: Model<TimeExceptionDocument>,
+        @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>
     ) {}
 
     async handleShiftStatus(assignment: ShiftAssignmentDocument,referenceDate: Date = new Date()): Promise<ShiftAssignmentDocument> {
@@ -127,6 +129,8 @@ export class TimeManagementService {
 
   return assignment;
 }
+
+
 
 
     async handleDeletingShifts(startDate: Date, endDate: Date){
@@ -412,8 +416,7 @@ export class TimeManagementService {
 
     async createShiftAssignmentByDepartment(shiftData: CreateShiftAssignmentDtoDepartment): Promise<ShiftAssignmentDocument> {
         let bro = new this.shiftAssignmentModel(shiftData);
-        if(!bro)
-            throw new NotFoundException('Could not create shift assignment for this employee');
+        if(!bro) throw new NotFoundException('Could not create shift assignment for this employee');
         this.handleShiftAssignment(bro);
         return bro.save();
     }
@@ -712,6 +715,56 @@ export class TimeManagementService {
 
         if (!deleted)
             throw new NotFoundException('attendance record with id ${id} not found');
+
+        return deleted;
+    }
+
+    //
+    //
+    //
+
+    async getAllLateness(): Promise<LatenessRuleDocument[]> {
+        return this.latenessRuleModel.find().exec();
+    }
+
+    async getLateness(id: string): Promise<LatenessRuleDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('lateness rule with id ${id} not found');
+
+        const rule = await this.latenessRuleModel.findById(id).exec();
+        if (!rule)
+            throw new NotFoundException('lateness rule with id ${id} not found');
+
+        return rule;
+    }
+
+    async createLateness(data: CreateLatenessRuleDto,): Promise<LatenessRuleDocument> {
+        const record = new this.latenessRuleModel(data);
+        return record.save();
+    }
+
+    async updateLateness(id: string,data: UpdateLatenessRuleDto): Promise<LatenessRuleDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('lateness rule with id ${id} not found');
+
+        const updated = await this.latenessRuleModel.findByIdAndUpdate(id, data, {
+            new: true,
+        });
+
+        if (!updated)
+            throw new NotFoundException('lateness rule with id ${id} not found');
+    
+        return updated;
+    }
+
+    async deleteLateness(id: string): Promise<LatenessRuleDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('lateness rule with id ${id} not found');
+
+        const deleted = await this.latenessRuleModel.findByIdAndDelete(id);
+
+        if (!deleted)
+            throw new NotFoundException('lateness rule with id ${id} not found');
 
         return deleted;
     }

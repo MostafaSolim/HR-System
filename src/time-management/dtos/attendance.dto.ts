@@ -222,3 +222,54 @@ export class UpdateTimeExceptionDto {
   @IsOptional()
   reason?: string;
 }
+
+export class LatenessRuleDto {
+  name: string;
+  description?: string;
+  gracePeriodMinutes: number;
+  deductionForEachMinute: number;
+  active: boolean;
+}
+
+export class CreateLatenessRuleDto {
+  @IsString()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsNumber()
+  @Min(0)
+  gracePeriodMinutes: number;
+
+  @IsNumber()
+  @Min(0)
+  deductionForEachMinute: number;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+export class UpdateLatenessRuleDto {
+  @IsString()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsNumber()
+  @Min(0)
+  gracePeriodMinutes: number;
+
+  @IsNumber()
+  @Min(0)
+  deductionForEachMinute: number;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
