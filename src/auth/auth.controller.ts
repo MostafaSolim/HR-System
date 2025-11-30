@@ -1,4 +1,4 @@
-import { Body, Controller, HttpStatus, Post, HttpException, Res, Req } from '@nestjs/common';
+import {Body, Controller, HttpStatus, Post, HttpException, Res, Req, Get, Param} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterRequestDto } from './dto/RegisterRequestDto';
 import { SignInDto } from './dto/SignInDto';
@@ -75,7 +75,13 @@ export class AuthController {
     }
   }
 
-  
+    @Get('user')
+    async getAllUsers() {
+        return this.authService.getAllUsers();
+    }
 
-
+    @Get('user/:type')
+    async getUserType(@Param('type') id:string) {
+        return this.authService.getUserType(id);
+    }
 }

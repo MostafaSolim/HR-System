@@ -4,10 +4,10 @@ import {ApiProperty} from "@nestjs/swagger";
 export class SignInDto {
   @IsString()
   @IsEmail()
-  @ApiProperty({example: "user@example.com"})
+  @ApiProperty({example: "sysadmin@example.com"})
   email: string
   
   @IsString()
-  @ApiProperty({example: "StrongPassword123"})
+  @ApiProperty({example: "ChangeMe123"})
   password: string
 }

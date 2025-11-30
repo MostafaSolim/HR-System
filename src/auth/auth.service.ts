@@ -10,6 +10,7 @@ import { RegisterRequestDto } from './dto/RegisterRequestDto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {AuthUser, AuthUserDocument, EXAMPLE_AUTH_USERS} from './models/auth-user.schema';
+import {SystemRole} from "../employee-profile/enums/employee-profile.enums";
 
 type SignInResponse = {
     access_token: string;
@@ -23,6 +24,7 @@ export class AuthService implements OnModuleInit {
         private readonly authUserModel: Model<AuthUserDocument>,
         private readonly jwtService: JwtService,
     ) {}
+    
 
     // Seems vibe-coded... kinda is, but also, kinda partly my idea... trust
     async onModuleInit() {
@@ -104,4 +106,16 @@ export class AuthService implements OnModuleInit {
         }
         console.warn('[Auth] Example users ensured in DB.');
     }
+
+    async getAllUsers(): Promise<AuthUser[]> {
+        return this.authUserModel.find().select('-password').exec();
+    }
+
+    async getUserType(role: string) {
+        return await this.authUserModel.find({ role }).exec();
+    }
+
+
+
+
 }

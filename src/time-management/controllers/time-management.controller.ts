@@ -6,7 +6,7 @@ import {AuthGuard} from '../../auth/guards/authentication.guard';
 import {Admins, All, Roles} from '../../auth/decorators/roles.decorator';
 import {Public} from '../../auth/decorators/public.decorator';
 import {ShiftDocument} from '../models/shift.schema';
-import {CreateShiftDto, UpdateShiftDto, UpdateShiftTypeDto} from '../dtos/shift.dto';
+import {CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto} from '../dtos/shift.dto';
 import {ShiftDTO} from '../dtos/shiftListItemDTO.dto';
 import {ShiftAssignmentDocument} from '../models/shift-assignment.schema';
 import {
@@ -250,13 +250,13 @@ export class TimeManagementController {
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('/shift-type/:id')
-    async getShiftType(@Param('id') id:string,@Body()data: UpdateShiftTypeDto): Promise<ShiftTypeDocument > {
+    async getShiftType(@Param('id') id: string): Promise<ShiftTypeDocument > {
         return await this.timeManagementService.getShiftType(id);
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Post('/shift-type')
-    async createShiftType(@Body() dto: CreateShiftDto): Promise<ShiftTypeDocument > {
+    async createShiftType(@Body() dto: CreateShiftTypeDto): Promise<ShiftTypeDocument > {
         return await this.timeManagementService.createShiftType(dto);
     }
 
@@ -386,7 +386,7 @@ export class TimeManagementController {
         return await this.timeManagementService.getAllTimeException();
     }
 
-    Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Get('attendance/:id')
     async getTimeException(@Param('id') id:string):Promise<TimeExceptionDocument > {
         return await this.timeManagementService.getTimeException(id)
@@ -410,6 +410,12 @@ export class TimeManagementController {
     async deleteTimeException(@Param('id') id:string) : Promise<TimeExceptionDocument > {
         return await this.timeManagementService.deleteTimeException(id);
     }
+
+    //
+    //
+    //
+
+    
 
     //As a System Admin/HR Admin
     // I want leave or time requests to escalate automatically

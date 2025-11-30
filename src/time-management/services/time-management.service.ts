@@ -58,6 +58,7 @@ function roundTime(date: Date, intervalMinutes: number, mode: 'nearest' | 'ceil'
 }
 
 function applyHRRulesToPunches(punches: PunchDto[]): PunchDto[] {
+    // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out.
   if (!punches || punches.length === 0) return punches;
 
   const snapIntervalThingy = 15;
@@ -245,7 +246,27 @@ export class TimeManagementService {
     }
 
     async createHoliday(data: CreateHolidayDTO): Promise<HolidayDocument> {
-        const newHoliday = new this.holidayModel(data);
+        let newHoliday = new this.holidayModel(data);
+        if(!newHoliday || !newHoliday.startDate || !newHoliday.endDate)
+            throw new NotFoundException('Could not create holiday');
+
+    const start = new Date(newHoliday.startDate);
+    const end = new Date(newHoliday.endDate);
+    let current = new Date(start);
+
+    while (current <= end) {
+        const shifts = await this.getAllShifts();
+        if (shifts && shifts.length > 0) {
+            for (const shift of shifts) {
+                await this.deleteShift(shift._id.toString());
+            }
+        }
+        current.setDate(current.getDate() + 1);
+    }
+
+
+
+
         return newHoliday.save();
     }
 
