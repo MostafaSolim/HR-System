@@ -90,19 +90,29 @@ export class TimeManagementController {
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-assignments/employee/:id')
-    async updateShiftAssignmentByEmployee(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoEmployee):Promise<ShiftAssignmentDocument >{
+    async cancelShiftAssignment(@Param('id') id:string):Promise<ShiftAssignmentDocument >{
+        return await this.timeManagementService.cancelShiftAssignment(id);
+    }
+    
+    //
+    //
+    //
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Put('/shift-assignments/employee/:id')
+    async updateShiftAssignmentByEmployee(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoEmployee):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.updateShiftAssignmentByEmployee(id,data);
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-assignments/position/:id')
-    async updateShiftAssignmentByPosition(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoPosition):Promise<ShiftAssignmentDocument >{
+    async updateShiftAssignmentByPosition(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoPosition):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.updateShiftAssignmentByPosition(id,data);
     }
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
     @Put('/shift-assignments/department/:id')
-    async updateShiftAssignmentByDepartment(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoDepartment):Promise<ShiftAssignmentDocument >{
+    async updateShiftAssignmentByDepartment(@Param('id') id:string,@Body()data: UpdateShiftAssignmentDtoDepartment):Promise<ShiftAssignmentDocument[]> {
         return await this.timeManagementService.updateShiftAssignmentByDepartment(id,data);
     }
 

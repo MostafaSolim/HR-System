@@ -143,6 +143,16 @@ export class TimeManagementService {
         @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>,
         @InjectModel('AttendanceCorrectionRequest') private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
     ) {}
+
+    async recalcAllShiftStatuses(): Promise<void> {
+        const all = await this.shiftAssignmentModel.find();
+        for (const bro of all) {
+            await this.handleShiftAssignment(bro);
+            await this.handleShiftStatus(bro);
+            await bro.save();
+        }
+    }
+
     async handleShiftStatus(assignment: ShiftAssignmentDocument,referenceDate: Date = new Date()): Promise<ShiftAssignmentDocument> {
 
         const cancelled = ShiftAssignmentStatus.CANCELLED;
@@ -417,6 +427,20 @@ export class TimeManagementService {
     //          shift assignment w keda
     // ===========================================
 
+    async cancelShiftAssignment(id: string): Promise<ShiftAssignmentDocument> {
+        const bro = await this.shiftAssignmentModel.findById(id);
+        if (!bro)
+            throw new NotFoundException('Shift assignment not found');
+
+        bro.status = ShiftAssignmentStatus.CANCELLED;
+        return bro.save();
+    }
+
+
+    //
+    //
+    //
+
     async getShiftAssignmentByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
         const s = await this.shiftAssignmentModel
             .find({ departmentId: new Types.ObjectId(d) })
@@ -437,6 +461,7 @@ export class TimeManagementService {
 
         for (const bro of s) {
             this.handleShiftAssignment(bro);
+            this.handleShiftStatus(bro)
             await bro.save();
         }
         return s
@@ -449,10 +474,20 @@ export class TimeManagementService {
 
         for (const bro of s) {
             this.handleShiftAssignment(bro);
+            this.handleShiftStatus(bro)
             await bro.save();
         }
         return s
     }
+
+    //
+    //
+    //
+
+    async getShiftAssignmentsByStatus(status: ShiftAssignmentStatus) {
+        return this.shiftAssignmentModel.find({ status }).populate('shiftId');
+    }
+
 
     //
     //
