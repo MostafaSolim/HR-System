@@ -19,6 +19,16 @@ import { AssignmentStatus } from '../../organization-structure/enums/organizatio
 import { LatenessRuleDocument } from '../models/lateness-rule.schema';
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from '../models/attendance-correction-request.schema';
 
+export function isWeekend(date: Date): boolean {
+    const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
+    return day === 0 || day === 6;
+}
+
+
+export function isHoliday(date: Date, holidays: Date[]): boolean {
+    return holidays.some(h => h.toDateString() === date.toDateString());
+}
+
 const overtimeRulesConfig = {
     'Standard Overtime': { multiplier: 1.5, minHours: 8, maxHours: 12 },
     'Weekend Overtime': { multiplier: 2, minHours: 0, maxHours: 16 },
@@ -66,20 +76,42 @@ function detectMissedPunch(punches: PunchDto[]): { missed: boolean, reason: stri
   return { missed: false, reason: '' };
 }
 
-function calculateOvertime(employeeHours: number, rule: OvertimeRuleDocument): number {
-    const config = overtimeRulesConfig[rule.name];
-    if (!config) throw new Error(`No calculation config for rule ${rule.name}`);
+export function calculateOvertime(rule: OvertimeRuleDocument,date: Date,hoursWorked: number,holidays: Date[] = [],): number {
+    if (!rule.active || !rule.approved) return 0;
 
-    let overtime = 0;
-    if (employeeHours > (config.minHours || 0)) {
-        overtime = (employeeHours - (config.minHours || 0)) * config.multiplier;
+    let multiplier = 1.0;
+    let minHours = 0;
+
+    switch (rule.name) {
+        case 'Standard OT':
+            multiplier = 1.5;
+            minHours = 8;
+            break;
+
+        case 'Weekend OT':
+            if (!isWeekend(date)) return 0;
+            multiplier = 2;
+            minHours = 0;
+            break;
+
+        case 'Holiday OT':
+            if (!isHoliday(date, holidays)) return 0;
+            multiplier = 3;
+            minHours = 0;
+            break;
+
+        case 'Pre-approved OT':
+            multiplier = 1.5;
+            minHours = 0;
+            break;
+
+        default:
+            return 0;
     }
 
-    if (config.maxHours && overtime > config.maxHours) {
-        overtime = config.maxHours;
-    }
+    if (hoursWorked <= minHours) return 0;
 
-    return overtime;
+    return (hoursWorked - minHours) * multiplier;
 }
 
 function combine(date: Date, time: string): Date {
@@ -129,6 +161,7 @@ function applyHRRulesToPunches(punches: PunchDto[]): PunchDto[] {
 }
 
 
+
 @Injectable()
 export class TimeManagementService {
     constructor(
@@ -143,6 +176,8 @@ export class TimeManagementService {
         @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>,
         @InjectModel('AttendanceCorrectionRequest') private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
     ) {}
+
+    
 
     async recalcAllShiftStatuses(): Promise<void> {
         const all = await this.shiftAssignmentModel.find();
@@ -433,6 +468,15 @@ export class TimeManagementService {
             throw new NotFoundException('Shift assignment not found');
 
         bro.status = ShiftAssignmentStatus.CANCELLED;
+        return bro.save();
+    }
+
+    async approveShiftAssignment(id: string): Promise<ShiftAssignmentDocument> {
+        const bro = await this.shiftAssignmentModel.findById(id);
+        if (!bro)
+            throw new NotFoundException('Shift assignment not found');
+
+        bro.status = ShiftAssignmentStatus.APPROVED;
         return bro.save();
     }
 
@@ -749,7 +793,8 @@ export class TimeManagementService {
         if(!attendance)
             throw new NotFoundException("I hate seeing errors brdo, Employee has no attendance???")
         const n = attendance.totalWorkMinutes/60
-        const res = calculateOvertime(n,type)
+        const attendanceDate = attendance.punches[0]?.time;
+        const res = calculateOvertime(type, attendanceDate, n);
         return res
     }
 

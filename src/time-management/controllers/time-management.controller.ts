@@ -89,9 +89,15 @@ export class TimeManagementController {
     //
 
     @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
-    @Put('/shift-assignments/employee/:id')
+    @Put('/shift-assignments/:id')
     async cancelShiftAssignment(@Param('id') id:string):Promise<ShiftAssignmentDocument >{
         return await this.timeManagementService.cancelShiftAssignment(id);
+    }
+
+    @ApiBearerAuth('access_token') @Admins() @UseGuards(AuthGuard, authorizationGuard)
+    @Put('/shift-assignments/:id')
+    async approveShiftAssignment(@Param('id') id:string):Promise<ShiftAssignmentDocument >{
+        return await this.timeManagementService.approveShiftAssignment(id);
     }
     
     //
