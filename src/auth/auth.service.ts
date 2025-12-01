@@ -1,121 +1,199 @@
 import {
-    ConflictException,
-    Injectable,
-    NotFoundException, OnModuleInit,
-    UnauthorizedException,
+  Injectable,
+  ConflictException,
+  UnauthorizedException,
+  NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
-import { JwtService } from '@nestjs/jwt';
-import { RegisterRequestDto } from './dto/RegisterRequestDto';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
-import {AuthUser, AuthUserDocument, EXAMPLE_AUTH_USERS} from './models/auth-user.schema';
-import {SystemRole} from "../employee-profile/enums/employee-profile.enums";
-
-type SignInResponse = {
-    access_token: string;
-    payload: { userid: Types.ObjectId; role: string };
-};
+import { Model } from 'mongoose';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+import { ConfigService } from '@nestjs/config';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { JwtPayload } from './interfaces/jwt-payload.interface';
+import {User, UserDocument} from "./USER_SCHEMA_TEMPLATE";
 
 @Injectable()
-export class AuthService implements OnModuleInit {
-    constructor(
-        @InjectModel(AuthUser.name)
-        private readonly authUserModel: Model<AuthUserDocument>,
-        private readonly jwtService: JwtService,
-    ) {}
-    
+export class AuthService {
+  constructor(
+    @InjectModel(User.name)
+    private userModel: Model<UserDocument>,
+    private jwtService: JwtService,
+    private configService: ConfigService,
+  ) {}
 
-    // Seems vibe-coded... kinda is, but also, kinda partly my idea... trust
-    async onModuleInit() {
-        const seedEnv = process.env.SEED_EXAMPLE_USERS?.toLowerCase();
-
-        if (seedEnv === 'false') {
-            console.log('[Auth] Seeder disabled via SEED_EXAMPLE_USERS=false');
-            return;
-        }
-
-        if (process.env.NODE_ENV === 'production' && seedEnv !== 'true') {
-            console.log('[Auth] Production environment: seeding skipped. Set SEED_EXAMPLE_USERS=true to force.');
-            return;
-        }
-
-        try {
-            await this.seedExampleUsers();
-        } catch (err) {
-            console.error('[Auth] Seeder failed', err);
-        }
+  /**
+   * Register a new user
+   */
+  async register(registerDto: RegisterDto): Promise<{ user: User; accessToken: string; refreshToken: string }> {
+    // Check if user already exists
+    const existingUser = await this.userModel.findOne({ email: registerDto.email.toLowerCase() }).exec();
+    if (existingUser) {
+      throw new ConflictException('User with this email already exists');
     }
 
-
-    async register(user: RegisterRequestDto): Promise<string> {
-        const existingUser = await this.authUserModel.findOne({ email: user.email });
-        if (existingUser) {
-            throw new ConflictException('email already exists');
-        }
-
-        const hashedPassword = await bcrypt.hash(user.password, 10);
-
-        await this.authUserModel.create({
-            ...user,
-            password: hashedPassword,
-            role: user.role ?? 'Employee',
-        });
-
-        return 'registered successfully';
+    // Check if employee already has a user account
+    const existingEmployeeUser = await this.userModel.findOne({ employeeId: registerDto.employeeId }).exec();
+    if (existingEmployeeUser) {
+      throw new ConflictException('Employee already has a user account');
     }
 
-    async signIn(email: string, password: string): Promise<SignInResponse> {
-        const user = await this.authUserModel.findOne({ email });
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
+    // Hash password
+    const saltRounds = 10;
+    const passwordHash = await bcrypt.hash(registerDto.password, saltRounds);
 
-        const isPasswordValid = await bcrypt.compare(password, user.password);
-        if (!isPasswordValid) {
-            throw new UnauthorizedException('Invalid credentials');
-        }
+    // Create user
+    const user = new this.userModel({
+      email: registerDto.email.toLowerCase(),
+      passwordHash,
+      role: registerDto.role,
+      employeeId: registerDto.employeeId,
+      isActive: true,
+    });
 
-        const payload = { userid: user._id, role: user.role };
+    await user.save();
 
-        // 🔥 FIXED: Token now lasts 7 days, same as cookie
-        const token = await this.jwtService.signAsync(payload, {
-            expiresIn: '7d',
-            secret: process.env.JWT_SECRET,
-        });
+    // Generate tokens
+    const tokens = await this.generateTokens(user);
 
-        return {
-            access_token: token,
-            payload,
-        };
+    const userObj = user.toObject();
+    delete (userObj as any).passwordHash;
+    return {
+      user: userObj,
+      ...tokens,
+    };
+  }
+
+  /**
+   * Login user
+   */
+  async login(loginDto: LoginDto): Promise<{ user: User; accessToken: string; refreshToken: string }> {
+    // Find user by email
+    const user = await this.userModel
+      .findOne({ email: loginDto.email.toLowerCase() })
+      .populate('employeeId', 'employeeNumber firstName lastName workEmail')
+      .exec();
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
     }
 
-    private async seedExampleUsers() {
-        for (const u of EXAMPLE_AUTH_USERS) {
-            const email = (u.email || '').toLowerCase();
-            if (!email) continue;
-            const exists = await this.authUserModel.findOne({ email });
-            if (exists) continue;
-            const hashed = await bcrypt.hash(u.password, 10);
-            await this.authUserModel.create({
-                name: u.name ?? '',
-                email,
-                password: hashed,
-                role: u.role,
-            });
-        }
-        console.warn('[Auth] Example users ensured in DB.');
+    // Check if user is active
+    if (!user.isActive) {
+      throw new UnauthorizedException('Account is inactive');
     }
 
-    async getAllUsers(): Promise<AuthUser[]> {
-        return this.authUserModel.find().select('-password').exec();
+    // Verify password
+    const isPasswordValid = await bcrypt.compare(loginDto.password, user.passwordHash);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid credentials');
     }
 
-    async getUserType(role: string) {
-        return await this.authUserModel.find({ role }).exec();
+    // Update last login
+    user.lastLogin = new Date();
+    await user.save();
+
+    // Generate tokens
+    const tokens = await this.generateTokens(user);
+
+    const userObj = user.toObject();
+    delete (userObj as any).passwordHash;
+    return {
+      user: userObj,
+      ...tokens,
+    };
+  }
+
+  /**
+   * Validate user (used by JWT strategy)
+   */
+  async validateUser(userId: string): Promise<UserDocument | null> {
+    const user = await this.userModel.findById(userId).exec();
+    return user && user.isActive ? user : null;
+  }
+
+  /**
+   * Refresh access token
+   */
+  async refreshToken(refreshToken: string): Promise<{ accessToken: string }> {
+    try {
+      const payload = this.jwtService.verify(refreshToken, {
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET') || 'your-refresh-secret-key-change-in-production',
+      });
+
+      const user = await this.userModel.findById(payload.sub).exec();
+      if (!user || !user.isActive) {
+        throw new UnauthorizedException('User not found or inactive');
+      }
+
+      const accessToken = await this.generateAccessToken(user);
+      return { accessToken };
+    } catch (error) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+  }
+
+  /**
+   * Change user password
+   */
+  async changePassword(userId: string, changePasswordDto: ChangePasswordDto): Promise<{ message: string }> {
+    const user = await this.userModel.findById(userId).exec();
+    if (!user) {
+      throw new NotFoundException('User not found');
     }
 
+    // Verify current password
+    const isPasswordValid = await bcrypt.compare(changePasswordDto.currentPassword, user.passwordHash);
+    if (!isPasswordValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
 
+    // Hash new password
+    const saltRounds = 10;
+    user.passwordHash = await bcrypt.hash(changePasswordDto.newPassword, saltRounds);
+    await user.save();
 
+    return { message: 'Password changed successfully' };
+  }
 
+  /**
+   * Generate access and refresh tokens
+   */
+  private async generateTokens(user: UserDocument): Promise<{ accessToken: string; refreshToken: string }> {
+    const payload: JwtPayload = {
+      sub: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      employeeId: user.employeeId.toString(),
+    };
+
+    const accessToken = await this.generateAccessToken(user);
+    const refreshToken = this.jwtService.sign(payload, {
+      secret: this.configService.get<string>('JWT_REFRESH_SECRET') || 'your-refresh-secret-key-change-in-production',
+      expiresIn: '7d',
+    });
+
+    return { accessToken, refreshToken };
+  }
+
+  /**
+   * Generate access token only
+   */
+  private async generateAccessToken(user: UserDocument): Promise<string> {
+    const payload: JwtPayload = {
+      sub: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      employeeId: user.employeeId.toString(),
+    };
+
+    return this.jwtService.sign(payload, {
+      secret: this.configService.get<string>('JWT_SECRET') || 'your-secret-key-change-in-production',
+      expiresIn: '15m',
+    });
+  }
 }
+
