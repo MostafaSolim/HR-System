@@ -143,70 +143,102 @@ export class TimeManagementService {
         @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>,
         @InjectModel('AttendanceCorrectionRequest') private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
     ) {}
-
     async handleShiftStatus(assignment: ShiftAssignmentDocument,referenceDate: Date = new Date()): Promise<ShiftAssignmentDocument> {
 
-  if (!assignment.startDate || !assignment.endDate) {
-    throw new BadRequestException('Shift assignment must have startDate and endDate');
-  }
+        const cancelled = ShiftAssignmentStatus.CANCELLED;
+        const expired   = ShiftAssignmentStatus.EXPIRED;
+        const pending   = ShiftAssignmentStatus.PENDING;
+        const approved  = ShiftAssignmentStatus.APPROVED;
+        const now = referenceDate;
 
-  const now = referenceDate;
+        if (assignment.status === cancelled)
+            return assignment;
 
-    const expired = ShiftAssignmentStatus.EXPIRED
-    const pending = ShiftAssignmentStatus.PENDING
-    const approved = ShiftAssignmentStatus.APPROVED
+        if (!assignment.startDate)
+            throw new BadRequestException('Shift assignment must have startDate');
 
-  if (assignment.endDate.getTime() < now.getTime() && assignment.status !== 'EXPIRED') {
-    assignment.status = expired;
-  }
+        if (!assignment.endDate) { //3ashan yshoof law ongoing :)
 
-  else if (assignment.startDate.getTime() > now.getTime() && assignment.status !== 'PENDING') {
-    assignment.status = pending;
-  }
+            if (assignment.startDate > now)
+                assignment.status = pending;
+            else
+                assignment.status = approved;
+            return assignment;
+        }
 
-  else if (assignment.startDate.getTime() <= now.getTime() &&
-           assignment.endDate.getTime() >= now.getTime() &&
-           assignment.status !== 'APPROVED') {
-    assignment.status = approved;
-  }
+            if (assignment.startDate >= assignment.endDate)
+                throw new BadRequestException('Shift startDate must be before endDate');
 
-  return assignment;
-}
+            if (assignment.endDate < now) {
+                assignment.status = expired;
+                return assignment;
+            }
 
-async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<number> {
-    return lateMinutes * ratePerMinute;
-}
+            if (assignment.startDate > now) {
+                assignment.status = pending;
+                return assignment;
+            }
+
+        if (assignment.startDate <= now && assignment.endDate >= now) {
+            assignment.status = approved;
+            return assignment;
+            }
+
+        return assignment;
+    }
+
+
+    async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<number> {
+        return lateMinutes * ratePerMinute;
+    }
 
     async handleDeletingShifts(startDate: Date, endDate: Date){
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    let current = new Date(start);
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        let current = new Date(start);
 
-    while (current <= end) {
-    const shifts = await this.getAllShifts();
-    if (shifts && shifts.length > 0) {
-        for (const shift of shifts) {
-            await this.deleteShift(shift._id.toString());
+        while (current <= end) {
+        const shifts = await this.getAllShifts();
+        if (shifts && shifts.length > 0) {
+            for (const shift of shifts) {
+                await this.deleteShift(shift._id.toString());
+            }
+        }
+        current.setDate(current.getDate() + 1);
         }
     }
-    current.setDate(current.getDate() + 1);
-    }
-    }
 
-    async handleShiftAssignment(bro: ShiftAssignmentDocument) {
+    async handleShiftAssignment(bro: ShiftAssignmentDocument): Promise<ShiftAssignmentDocument> {
         const now = new Date();
 
-        if (bro.endDate && bro.endDate <= now && bro.status !== ShiftAssignmentStatus.EXPIRED) {
-            bro.status = ShiftAssignmentStatus.EXPIRED;
-        }
+        if (bro.status === ShiftAssignmentStatus.CANCELLED)
+            return bro;
 
         if (!bro.startDate || !bro.endDate)
             throw new BadRequestException('Shift assignment must have startDate and endDate');
 
-        if (bro.startDate.getTime() >= bro.endDate.getTime())
+        if (bro.startDate >= bro.endDate) 
             throw new BadRequestException('Shift start date must be before end date');
+
+        const overlaps = await this.shiftAssignmentModel.findOne({
+            employeeId: bro.employeeId,
+            _id: { $ne: bro._id },
+            $or: [{
+                startDate: { $lte: bro.endDate },
+                endDate: { $gte: bro.startDate }}]});
+
+            if (overlaps)
+                throw new BadRequestException('Shift overlaps with an existing assignment');
+
+        if (bro.endDate < now)
+            bro.status = ShiftAssignmentStatus.EXPIRED;
+        else if (bro.startDate > now)
+            bro.status = ShiftAssignmentStatus.PENDING;
+        else 
+            bro.status = ShiftAssignmentStatus.APPROVED;
         return bro;
-}
+    }
+
 
     //
     //
@@ -280,7 +312,7 @@ async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<num
 
     async getAlmostExpiredShifts(beforeDate: Date) {
     const shifts = await this.shiftModel.find({
-        status: { $ne: 'Expired' },
+        status: { $ne: ShiftAssignmentStatus.EXPIRED },
     });
 
     return shifts.filter(s => {
@@ -491,46 +523,59 @@ async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<num
     //
     //
 
-    async updateShiftAssignmentByDepartment(id: string, updateData: UpdateShiftAssignmentDtoDepartment): Promise<ShiftAssignmentDocument> {
-        if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
-  
-        const updated = await this.shiftAssignmentModel.findOneAndUpdate(
-        { departmentId: new Types.ObjectId(id) },
-        updateData,
-        { new: true }
-    );
+    async updateShiftAssignmentByDepartment(id: string,updateData: UpdateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument[]> {
+        if (!Types.ObjectId.isValid(id))
+            throw new Error('Invalid department ID');
 
-    if (!updated) {throw new Error('Shift assignment not found');}
+        const result = await this.shiftAssignmentModel.updateMany({ departmentId: new Types.ObjectId(id) },updateData);
 
-    this.handleShiftAssignment(updated);
+        if (result.matchedCount === 0)
+            throw new Error('Shift assignment not found');
 
-    return updated;
+        const updatedDocs = await this.shiftAssignmentModel.find({departmentId: new Types.ObjectId(id)});
+
+        for (const doc of updatedDocs) {
+            await this.handleShiftAssignment(doc);
+            await doc.save();}
+
+        return updatedDocs;
     }
 
-    async updateShiftAssignmentByEmployee(id: string, updateData: UpdateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
-        if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
-  
-        const updated = await this.shiftAssignmentModel.findOneAndUpdate(
-        { employeeId: new Types.ObjectId(id) },
-        updateData,
-        { new: true }
-    );
+    async updateShiftAssignmentByEmployee(id: string,updateData: UpdateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument[]> {
+        if (!Types.ObjectId.isValid(id))
+            throw new Error('Invalid employee ID');
 
-    if (!updated) {throw new Error('Shift assignment not found');}
+        const result = await this.shiftAssignmentModel.updateMany({ employeeId: new Types.ObjectId(id) },updateData);
 
-    this.handleShiftAssignment(updated);
+        if (result.matchedCount === 0)
+            throw new Error('Shift assignment not found');
 
-    return updated;
+        const updatedDocs = await this.shiftAssignmentModel.find({employeeId: new Types.ObjectId(id)});
+
+        for (const doc of updatedDocs) {
+            await this.handleShiftAssignment(doc);
+            await doc.save();}
+
+        return updatedDocs;
     }
 
-    async updateShiftAssignmentByPosition(id: string, updateData: UpdateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
-        if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
-  
-        const updated = await this.shiftAssignmentModel.findOneAndUpdate(
-        { positionId: new Types.ObjectId(id) },updateData,{ new: true });
-    if (!updated) {throw new Error('Shift assignment not found');}
-    this.handleShiftAssignment(updated);
-    return updated;
+
+    async updateShiftAssignmentByPosition(id: string,updateData: UpdateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument[]> {
+        if (!Types.ObjectId.isValid(id))
+            throw new Error('Invalid Position ID');
+
+        const result = await this.shiftAssignmentModel.updateMany({ positionId: new Types.ObjectId(id) },updateData);
+
+        if (result.matchedCount === 0)
+            throw new Error('Shift assignment not found');
+
+        const updatedDocs = await this.shiftAssignmentModel.find({positionId: new Types.ObjectId(id)});
+
+        for (const doc of updatedDocs) {
+            await this.handleShiftAssignment(doc);
+            await doc.save();}
+
+        return updatedDocs;
     }
 
     //
@@ -540,7 +585,7 @@ async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<num
     async deleteShiftAssignmentByEmployee(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid employee ID');}
   
-        const deleted = await this.shiftAssignmentModel.findByIdAndDelete({ employeeId: new Types.ObjectId(id) });
+        const deleted = await this.shiftAssignmentModel.findOneAndDelete({ employeeId: new Types.ObjectId(id) });
     
         if (!deleted) throw new NotFoundException('Shift not found for this employee')
     
@@ -550,7 +595,7 @@ async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<num
     async deleteShiftAssignmentByPosition(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
-        const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ positionId: new Types.ObjectId(id) });
+        const deletedShift = await this.shiftAssignmentModel.findOneAndDelete({ positionId: new Types.ObjectId(id) });
     
         if (!deletedShift) {throw new NotFoundException('Shift not found for this position')}
     
@@ -560,7 +605,7 @@ async calculateDeduction(lateMinutes: number,ratePerMinute: number): Promise<num
     async deleteShiftAssignmentByDepartment(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid department ID')}
   
-        const deletedShift = await this.shiftAssignmentModel.findByIdAndDelete({ departmentId: new Types.ObjectId(id) });
+        const deletedShift = await this.shiftAssignmentModel.findOneAndDelete({ departmentId: new Types.ObjectId(id) });
     
         if (!deletedShift) {throw new NotFoundException('Shift not found for this department')}
     
