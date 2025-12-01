@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, NotFoundException } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
@@ -12,27 +12,19 @@ import { OrganizationStructureModule } from './organization-structure/organizati
 import { PerformanceModule } from './performance/performance.module';
 import { PayrollConfigurationModule } from './payroll-configuration/payroll-configuration.module';
 import { PayrollExecutionModule } from './payroll-execution/payroll-execution.module';
+import * as dotenv from 'dotenv';
 import { AuthModule } from './auth';
 
-const mongoUri = process.env.MONGO_URI;
-const skipMongo = (process.env.SKIP_MONGO || process.env.SKIP_DB || '').toLowerCase() === 'true';
+dotenv.config();
 
-const importsArray: any[] = [
-  // load env/config globally for all modules
-  ConfigModule.forRoot({ isGlobal: true }),
-];
+const mongoUri = process.env.MONGODB_URI;
 
-// Register mongoose only when a Mongo URI is provided. This allows the app
-// to boot (and serve Swagger) even when you don't use MongoDB locally.
-if (!skipMongo && mongoUri) {
-  importsArray.push(MongooseModule.forRoot(mongoUri));
-} else if (skipMongo) {
-  console.warn('SKIP_MONGO=true — skipping Mongoose setup (no DB connection will be attempted)');
-}
+if(!mongoUri)
+  throw new NotFoundException("")
 
 @Module({
   imports: [
-    ...importsArray,
+    MongooseModule.forRoot(mongoUri),
     TimeManagementModule,
     RecruitmentModule,
     LeavesModule,
@@ -43,6 +35,7 @@ if (!skipMongo && mongoUri) {
     OrganizationStructureModule,
     PerformanceModule,
     AuthModule,
+    ConfigModule.forRoot({isGlobal:true})
   ],
   controllers: [AppController],
   providers: [AppService],
