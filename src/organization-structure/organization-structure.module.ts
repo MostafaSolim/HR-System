@@ -1,13 +1,14 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { OrganizationStructureController } from './organization-structure.controller';
-import { OrganizationStructureService } from './organization-structure.service';
+import { AuthModule } from '../auth/auth.module';
+
+// Organization Structure Schemas
 import { Department, DepartmentSchema } from './models/department.schema';
 import { Position, PositionSchema } from './models/position.schema';
 import {
-  PositionAssignment,
-  PositionAssignmentSchema,
-} from './models/position-assignment.schema';
+  StructureChangeRequest,
+  StructureChangeRequestSchema,
+} from './models/structure-change-request.schema';
 import {
   StructureApproval,
   StructureApprovalSchema,
@@ -17,25 +18,34 @@ import {
   StructureChangeLogSchema,
 } from './models/structure-change-log.schema';
 import {
-  StructureChangeRequest,
-  StructureChangeRequestSchema,
-} from './models/structure-change-request.schema';
+  PositionAssignment,
+  PositionAssignmentSchema,
+} from './models/position-assignment.schema';
+
+// Controllers
+import { OrganizationStructureController } from './organization-structure.controller';
+
+// Services
+import { OrganizationStructureService } from './organization-structure.service';
 
 @Module({
   imports: [
+    AuthModule, // Import AuthModule to use JwtAuthGuard and RolesGuard
     MongooseModule.forFeature([
+      // Organization Structure schemas
       { name: Department.name, schema: DepartmentSchema },
       { name: Position.name, schema: PositionSchema },
-      { name: PositionAssignment.name, schema: PositionAssignmentSchema },
-      { name: StructureApproval.name, schema: StructureApprovalSchema },
-      { name: StructureChangeLog.name, schema: StructureChangeLogSchema },
       {
         name: StructureChangeRequest.name,
         schema: StructureChangeRequestSchema,
       },
+      { name: StructureApproval.name, schema: StructureApprovalSchema },
+      { name: StructureChangeLog.name, schema: StructureChangeLogSchema },
+      { name: PositionAssignment.name, schema: PositionAssignmentSchema },
     ]),
   ],
   controllers: [OrganizationStructureController],
   providers: [OrganizationStructureService],
+  exports: [OrganizationStructureService],
 })
 export class OrganizationStructureModule {}

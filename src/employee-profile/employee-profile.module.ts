@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuthModule } from '../auth/auth.module';
 import { EmployeeProfileController } from './employee-profile.controller';
 import { EmployeeProfileService } from './employee-profile.service';
 import { Candidate, CandidateSchema } from './models/candidate.schema';
@@ -32,6 +33,7 @@ import {
       },
       { name: EmployeeQualification.name, schema: EmployeeQualificationSchema },
     ]),
+    forwardRef(() => AuthModule), // Use forwardRef to break circular dependency
   ],
   controllers: [EmployeeProfileController],
   providers: [EmployeeProfileService],

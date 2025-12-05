@@ -14,9 +14,19 @@ import { Contract,ContractSchema } from './models/contract.schema';
 import { Document,DocumentSchema } from './models/document.schema';
 import { TerminationRequest,TerminationRequestSchema } from './models/termination-request.schema';
 import { ClearanceChecklist,ClearanceChecklistSchema } from './models/clearance-checklist.schema';
+import { Onboarding,OnboardingSchema } from './models/onboarding.schema';
+import { Position, PositionSchema } from '../organization-structure/models/position.schema';
+import { Department, DepartmentSchema } from '../organization-structure/models/department.schema';
+import { Candidate, CandidateSchema } from '../employee-profile/models/candidate.schema';
+import { EmployeeProfile, EmployeeProfileSchema } from '../employee-profile/models/employee-profile.schema';
+import { EmployeeSystemRole, EmployeeSystemRoleSchema } from '../employee-profile/models/employee-system-role.schema';
+import { NotificationLog, NotificationLogSchema } from '../time-management/models/notification-log.schema';
 import { EmployeeProfileModule } from '../employee-profile/employee-profile.module';
+import { AuthModule } from '../auth/auth.module';
+
 @Module({
-  imports:[MongooseModule.forFeature([
+  imports:[
+    MongooseModule.forFeature([
       { name: JobTemplate.name, schema: JobTemplateSchema },
       { name: JobRequisition.name, schema: JobRequisitionSchema },
       { name: Application.name, schema: ApplicationSchema },
@@ -29,7 +39,16 @@ import { EmployeeProfileModule } from '../employee-profile/employee-profile.modu
       { name: Document.name, schema: DocumentSchema },
       { name: TerminationRequest.name, schema: TerminationRequestSchema },
       { name: ClearanceChecklist.name, schema: ClearanceChecklistSchema },
-    ]),EmployeeProfileModule
+      { name: Onboarding.name, schema: OnboardingSchema },
+      { name: Position.name, schema: PositionSchema },
+      { name: Department.name, schema: DepartmentSchema },
+      { name: Candidate.name, schema: CandidateSchema },
+      { name: EmployeeProfile.name, schema: EmployeeProfileSchema },
+      { name: EmployeeSystemRole.name, schema: EmployeeSystemRoleSchema },
+      { name: NotificationLog.name, schema: NotificationLogSchema },
+    ]),
+    EmployeeProfileModule,
+    AuthModule,
   ],
   controllers: [RecruitmentController],
   providers: [RecruitmentService],
