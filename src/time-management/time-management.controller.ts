@@ -29,7 +29,7 @@ import {CreateScheduleRuleDto, UpdateScheduleRuleDto} from './dto/schedule.dto';
 import {SystemRole} from '../employee-profile/enums/employee-profile.enums';
 import {ShiftTypeDocument} from './models/shift-type.schema';
 import {OvertimeRuleDocument} from './models/overtime-rule.schema';
-import {CreateOvertimeRuleDto, UpdateOvertimeRuleDto} from './dto/rules.dto';
+import {CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto} from './dto/rules.dto';
 import {HolidayDocument} from './models/holiday.schema';
 import {ApiBearerAuth} from '@nestjs/swagger';
 import {AttendanceRecordDocument} from "./models/attendance-record.schema";
@@ -39,6 +39,7 @@ import {AttendanceCorrectionRequestDocument} from './models/attendance-correctio
 import {JwtAuthGuard} from "../auth/guards/jwt-auth.guard";
 import {Public} from "../auth/decorators/public.decorator";
 import {Roles} from "../auth/decorators/roles.decorator";
+import { NotificationLogDocument } from './models/notification-log.schema';
 
 @Controller('time-management')
 export class TimeManagementController {
@@ -442,32 +443,32 @@ export class TimeManagementController {
     //
 
     @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
-    @Get('/attendance')
+    @Get('/timeException')
     async getAllTimeException() :Promise<TimeExceptionDocument[]>{
         return await this.timeManagementService.getAllTimeException();
     }
 
     @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
-    @Get('attendance/:id')
+    @Get('timeException/:id')
     async getTimeException(@Param('id') id:string):Promise<TimeExceptionDocument > {
         return await this.timeManagementService.getTimeException(id)
     }
 
     @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
-    @Put('attendance/:id')
+    @Put('timeException/:id')
     async updateTimeException(@Param('id') id:string,@Body()data: UpdateTimeExceptionDto):Promise<TimeExceptionDocument > {
         return await this.timeManagementService.updateTimeException(id,data);
     }
 
     @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
-    @Post('attendance')
+    @Post('timeException')
     async createTimeException(@Body()data: CreateTimeExceptionDto):Promise<TimeExceptionDocument > {
         const n = await this.timeManagementService.createTimeException(data);
         return n
     }
 
     @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
-    @Delete('attendance/:id')
+    @Delete('timeException/:id')
     async deleteTimeException(@Param('id') id:string) : Promise<TimeExceptionDocument > {
         return await this.timeManagementService.deleteTimeException(id);
     }
@@ -505,6 +506,41 @@ export class TimeManagementController {
     @Roles(SystemRole.HR_MANAGER) @Delete('attendanceCorrection/:id')
     async deleteAttendanceCorrection(@Param('id') id:string) : Promise<AttendanceCorrectionRequestDocument > {
         return await this.timeManagementService.deleteAttendanceCorrection(id);
+    }
+
+    //
+    //
+    //
+
+    @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
+    @Roles(SystemRole.HR_MANAGER) @Get('/notification')
+    async getAllNotification() :Promise<NotificationLogDocument[]>{
+        return await this.timeManagementService.getAllNotification();
+    }
+
+    @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
+    @Roles(SystemRole.HR_MANAGER) @Get('notification/:id')
+    async getNotification(@Param('id') id:string):Promise<NotificationLogDocument> {
+        return await this.timeManagementService.getNotification(id)
+    }
+
+    @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
+    @Roles(SystemRole.HR_MANAGER) @Put('notification/:id')
+    async updateNotification(@Param('id') id:string,@Body()data: UpdateNotificationLogDto):Promise<NotificationLogDocument > {
+        return await this.timeManagementService.updateNotification(id,data);
+    }
+
+    @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
+    @Roles(SystemRole.HR_MANAGER) @Post('notification')
+    async createNotification(@Body()data: CreateNotificationLogDto):Promise<NotificationLogDocument > {
+        const n = await this.timeManagementService.createNotification(data);
+        return n
+    }
+
+    @ApiBearerAuth('access_token') @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN) @UseGuards(JwtAuthGuard)
+    @Roles(SystemRole.HR_MANAGER) @Delete('notification/:id')
+    async deleteNotification(@Param('id') id:string) : Promise<NotificationLogDocument > {
+        return await this.timeManagementService.deleteNotification(id);
     }
 
     //As a System Admin/HR Admin

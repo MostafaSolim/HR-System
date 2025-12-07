@@ -12,12 +12,13 @@ import { ScheduleRuleDocument } from './models/schedule-rule.schema';
 import { ShiftTypeDocument } from './models/shift-type.schema';
 import { OvertimeRuleDocument } from './models/overtime-rule.schema';
 import { CorrectionRequestStatus, ShiftAssignmentStatus } from './enums';
-import { CreateOvertimeRuleDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
+import { CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
 import {AttendanceRecordDocument} from "./models/attendance-record.schema";
 import { TimeExceptionDocument } from './models/time-exception.schema';
 import { AssignmentStatus } from '../organization-structure/enums/organization-structure.enums';
 import { LatenessRuleDocument } from './models/lateness-rule.schema';
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from './models/attendance-correction-request.schema';
+import { NotificationLogDocument } from './models/notification-log.schema';
 
 export function isWeekend(date: Date): boolean {
     const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
@@ -175,6 +176,7 @@ export class TimeManagementService {
         @InjectModel('TimeException') private readonly timeExceptionModel: Model<TimeExceptionDocument>,
         @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>,
         @InjectModel('AttendanceCorrectionRequest') private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
+        @InjectModel('NotificationLogModel') private readonly notificationModel: Model<NotificationLogDocument>,    
     ) {}
 
     
@@ -1076,6 +1078,56 @@ export class TimeManagementService {
 
         if (!deleted)
             throw new NotFoundException('Time Exception with id ${id} not found');
+
+        return deleted;
+    }
+
+    //
+    //
+    //
+
+    async getAllNotification(): Promise<NotificationLogDocument[]> {
+        return this.notificationModel.find().exec();
+    }
+
+    async getNotification(id: string): Promise<NotificationLogDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Notification Log with id ${id} not found');
+
+        const record = await this.notificationModel.findById(id).exec();
+        if (!record)
+            throw new NotFoundException('Notification Log with id ${id} not found');
+
+        return record;
+    }
+
+    async createNotification(data: CreateNotificationLogDto,): Promise<NotificationLogDocument> {
+        const record = new this.notificationModel(data);
+        return record.save();
+    }
+
+    async updateNotification(id: string,data: UpdateNotificationLogDto,): Promise<NotificationLogDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Notification Log with id ${id} not found');
+
+        const updated = await this.notificationModel.findByIdAndUpdate(id, data, {
+            new: true,
+        });
+
+        if (!updated)
+            throw new NotFoundException('Notification Log with id ${id} not found');
+    
+        return updated;
+    }
+
+    async deleteNotification(id: string): Promise<NotificationLogDocument> {
+        if (!mongoose.Types.ObjectId.isValid(id))
+            throw new NotFoundException('Notification Log with id ${id} not found');
+
+        const deleted = await this.notificationModel.findByIdAndDelete(id);
+
+        if (!deleted)
+            throw new NotFoundException('Notification Log with id ${id} not found');
 
         return deleted;
     }

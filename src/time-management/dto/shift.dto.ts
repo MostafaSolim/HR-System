@@ -17,22 +17,22 @@ import { Types } from 'mongoose';
 import { ShiftType } from '../models/shift-type.schema';
 
 export class CreateShiftDto {
-  @ApiProperty({ description: 'Shift name' })
+  @ApiProperty({ description: 'Morning Shift' })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({ description: 'Shift type (TYPE yk)' })
+  @ApiProperty({ example: '693507c6d9e276b72c01c44e' })
   @IsEnum(ShiftType)
   shiftType: ShiftType;
   
 
-  @ApiProperty({ description: 'Start time (HH:mm)' })
+  @ApiProperty({ example: '09:00' })
   @IsString()
   @IsNotEmpty()
   startTime: string;
 
-  @ApiProperty({ description: 'End time (HH:mm)' })
+  @ApiProperty({ example: '17:00' })
   @IsString()
   @IsNotEmpty()
   endTime: string;
@@ -42,22 +42,22 @@ export class CreateShiftDto {
   @IsOptional()
   punchPolicy?: PunchPolicy;
 
-  @ApiPropertyOptional({ description: 'Grace minutes allowed for check-in' })
+  @ApiPropertyOptional({ example: 5 })
   @IsNumber()
   @IsOptional()
   graceInMinutes?: number;
 
-  @ApiPropertyOptional({ description: 'Grace minutes allowed for check-out' })
+  @ApiPropertyOptional({ example: 5 })
   @IsNumber()
   @IsOptional()
   graceOutMinutes?: number;
 
-  @ApiPropertyOptional({ description: 'If true, overtime requires approval' })
+  @ApiPropertyOptional()
   @IsBoolean()
   @IsOptional()
   requiresApprovalForOvertime?: boolean;
 
-  @ApiPropertyOptional({ description: 'Whether shift is active' })
+  @ApiPropertyOptional()
   @IsBoolean()
   @IsOptional()
   active?: boolean;

@@ -70,7 +70,6 @@ export class RegisterDto {
   userType?: UserType;
 
   // Employee-specific fields
-  @ApiPropertyOptional({ example: 'EMP-00123' })
   @IsOptional()
   @IsString()
   employeeNumber?: string; // If provided, will be used; otherwise auto-generated
@@ -91,7 +90,6 @@ export class RegisterDto {
   status?: EmployeeStatus; // For employees
 
   // Candidate-specific fields
-  @ApiPropertyOptional({ example: 'CAND-00456' })
   @IsOptional()
   @IsString()
   candidateNumber?: string; // If provided, will be used; otherwise auto-generated
