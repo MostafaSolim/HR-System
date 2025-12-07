@@ -8,17 +8,17 @@ import { Shift, ShiftDocument } from './models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from './models/shift-assignment.schema';
 import { CreateShiftAssignmentDtoDepartment, CreateShiftAssignmentDtoEmployee, CreateShiftAssignmentDtoPosition, UpdateShiftAssignmentDtoDepartment, UpdateShiftAssignmentDtoEmployee, UpdateShiftAssignmentDtoPosition } from './dto/shiftassignment.dto';
 import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from './dto/schedule.dto';
-import { ScheduleRuleDocument } from './models/schedule-rule.schema';
-import { ShiftTypeDocument } from './models/shift-type.schema';
-import { OvertimeRuleDocument } from './models/overtime-rule.schema';
+import { ScheduleRule, ScheduleRuleDocument } from './models/schedule-rule.schema';
+import { ShiftType, ShiftTypeDocument } from './models/shift-type.schema';
+import { OvertimeRule, OvertimeRuleDocument } from './models/overtime-rule.schema';
 import { CorrectionRequestStatus, ShiftAssignmentStatus } from './enums';
 import { CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
-import {AttendanceRecordDocument} from "./models/attendance-record.schema";
-import { TimeExceptionDocument } from './models/time-exception.schema';
+import {AttendanceRecord, AttendanceRecordDocument} from "./models/attendance-record.schema";
+import { TimeException, TimeExceptionDocument } from './models/time-exception.schema';
 import { AssignmentStatus } from '../organization-structure/enums/organization-structure.enums';
-import { LatenessRuleDocument } from './models/lateness-rule.schema';
+import { LatenessRule, LatenessRuleDocument } from './models/lateness-rule.schema';
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from './models/attendance-correction-request.schema';
-import { NotificationLogDocument } from './models/notification-log.schema';
+import { NotificationLog, NotificationLogDocument } from './models/notification-log.schema';
 
 export function isWeekend(date: Date): boolean {
     const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
@@ -169,17 +169,15 @@ export class TimeManagementService {
         @InjectModel(Holiday.name) private holidayModel: Model<HolidayDocument>,
         @InjectModel(Shift.name) private readonly shiftModel: Model<ShiftDocument>,
         @InjectModel(ShiftAssignment.name) private readonly shiftAssignmentModel: Model<ShiftAssignmentDocument>,
-        @InjectModel('ScheduleRule') private readonly scheduleRuleModel: Model<ScheduleRuleDocument>,
-        @InjectModel('ShiftType') private readonly shiftTypeModel: Model<ShiftTypeDocument>,
-        @InjectModel('OvertimeRule') private readonly overtimeModel: Model<OvertimeRuleDocument>,
-        @InjectModel('AttendanceRecord') private readonly attendanceRecordModel: Model<AttendanceRecordDocument>,
-        @InjectModel('TimeException') private readonly timeExceptionModel: Model<TimeExceptionDocument>,
-        @InjectModel('LatenessRule') private readonly latenessRuleModel: Model<LatenessRuleDocument>,
-        @InjectModel('AttendanceCorrectionRequest') private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
-        @InjectModel('NotificationLogModel') private readonly notificationModel: Model<NotificationLogDocument>,    
+        @InjectModel(ScheduleRule.name) private readonly scheduleRuleModel: Model<ScheduleRuleDocument>,
+        @InjectModel(ShiftType.name) private readonly shiftTypeModel: Model<ShiftTypeDocument>,
+        @InjectModel(OvertimeRule.name) private readonly overtimeModel: Model<OvertimeRuleDocument>,
+        @InjectModel(AttendanceRecord.name) private readonly attendanceRecordModel: Model<AttendanceRecordDocument>,
+        @InjectModel(TimeException.name) private readonly timeExceptionModel: Model<TimeExceptionDocument>,
+        @InjectModel(LatenessRule.name) private readonly latenessRuleModel: Model<LatenessRuleDocument>,
+        @InjectModel(AttendanceCorrectionRequest.name) private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
+        @InjectModel(NotificationLog.name) private readonly notificationModel: Model<NotificationLogDocument>,
     ) {}
-
-    
 
     async recalcAllShiftStatuses(): Promise<void> {
         const all = await this.shiftAssignmentModel.find();
