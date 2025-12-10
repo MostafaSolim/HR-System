@@ -237,21 +237,54 @@ export class TimeManagementService {
         return lateMinutes * ratePerMinute;
     }
 
-    async handleDeletingShifts(startDate: Date, endDate: Date){
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        let current = new Date(start);
+    async handleDeletingShiftAssignments(startDate: Date, endDate: Date, 
+                                     options: {
+                                       departmentId?: string,
+                                       employeeId?: string,
+                                       positionId?: string,
+                                       shiftId?: string
+                                     } = {}): Promise<{ deletedCount: number }> {
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    
+    const query: any = {
+        $or: [
+            { startDate: { $gte: start, $lte: end } },
+            { endDate: { $gte: start, $lte: end } },
+            { startDate: { $lte: start }, endDate: { $gte: end } },
+            { startDate: { $lte: start }, endDate: { $gte: end } }
+        ]
+    };
 
-        while (current <= end) {
-        const shifts = await this.getAllShifts();
-        if (shifts && shifts.length > 0) {
-            for (const shift of shifts) {
-                await this.deleteShift(shift._id.toString());
-            }
-        }
-        current.setDate(current.getDate() + 1);
-        }
+    // Add optional filters
+    if (options.departmentId) {
+        query.departmentId = new Types.ObjectId(options.departmentId);
     }
+    if (options.employeeId) {
+        query.employeeId = new Types.ObjectId(options.employeeId);
+    }
+    if (options.positionId) {
+        query.positionId = new Types.ObjectId(options.positionId);
+    }
+    if (options.shiftId) {
+        query.shiftId = new Types.ObjectId(options.shiftId);
+    }
+
+    // Find all overlapping assignments
+    const overlappingAssignments = await this.shiftAssignmentModel.find(query);
+
+    if (overlappingAssignments.length === 0) {
+        return { deletedCount: 0 };
+    }
+
+    // Delete the assignments
+    const result = await this.shiftAssignmentModel.deleteMany({ _id: { $in: overlappingAssignments.map(a => a._id) } });
+
+    // Log the deletions (optional)
+    console.log(`Deleted ${result.deletedCount} shift assignments overlapping with date range ${startDate.toISOString()} to ${endDate.toISOString()}`);
+    
+    return { deletedCount: result.deletedCount };
+}
 
     async handleShiftAssignment(bro: ShiftAssignmentDocument): Promise<ShiftAssignmentDocument> {
         const now = new Date();
@@ -321,7 +354,7 @@ export class TimeManagementService {
             throw new NotFoundException('Holiday with id ${id} not found');}
 
         if(updatedHoliday.startDate && updatedHoliday.endDate)
-            this.handleDeletingShifts(updatedHoliday.startDate, updatedHoliday.endDate)
+            this.handleDeletingShiftAssignments(updatedHoliday.startDate, updatedHoliday.endDate)
 
         return updatedHoliday;
     }
@@ -454,7 +487,7 @@ export class TimeManagementService {
         if(!newHoliday || !newHoliday.startDate || !newHoliday.endDate)
             throw new NotFoundException('Could not create holiday');
 
-    this.handleDeletingShifts(newHoliday.startDate, newHoliday.endDate)
+    this.handleDeletingShiftAssignments(newHoliday.startDate, newHoliday.endDate)
     return newHoliday.save();
     }
 
