@@ -109,7 +109,7 @@ export class NotificationLogDto {
     description: 'Notification log ID',
     example: '507f1f77bcf86cd799439012',
   })
-  _id: Types.ObjectId;
+  id: Types.ObjectId;
 
   @ApiProperty({
     description: 'Recipient employee profile ID',

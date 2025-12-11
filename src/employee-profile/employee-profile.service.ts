@@ -97,7 +97,6 @@ export class EmployeeProfileService {
   }
 
   async getAllProfiles(requestingProfileId: string) {
-    // Role authorization is handled by @Roles() decorator in the controller
     const profiles = await this.profileModel.find({}).lean().exec();
     return profiles;
   }

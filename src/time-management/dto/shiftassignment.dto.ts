@@ -5,7 +5,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ShiftAssignmentStatus } from "../enums";
 
 export class ShiftAssignmentDto {
-  _id?: Types.ObjectId;
   employeeId?: Types.ObjectId;
   departmentId?: Types.ObjectId;
   positionId?: Types.ObjectId;

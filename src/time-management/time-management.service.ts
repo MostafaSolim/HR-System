@@ -19,6 +19,7 @@ import { AssignmentStatus } from '../organization-structure/enums/organization-s
 import { LatenessRule, LatenessRuleDocument } from './models/lateness-rule.schema';
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from './models/attendance-correction-request.schema';
 import { NotificationLog, NotificationLogDocument } from './models/notification-log.schema';
+import { isNull } from 'util';
 
 export function isWeekend(date: Date): boolean {
     const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
@@ -278,7 +279,7 @@ export class TimeManagementService {
     }
 
     // Delete the assignments
-    const result = await this.shiftAssignmentModel.deleteMany({ _id: { $in: overlappingAssignments.map(a => a._id) } });
+    const result = await this.shiftAssignmentModel.deleteMany({ id: { $in: overlappingAssignments.map(a => a.id) } });
 
     // Log the deletions (optional)
     console.log(`Deleted ${result.deletedCount} shift assignments overlapping with date range ${startDate.toISOString()} to ${endDate.toISOString()}`);
@@ -300,7 +301,7 @@ export class TimeManagementService {
 
         const overlaps = await this.shiftAssignmentModel.findOne({
             employeeId: bro.employeeId,
-            _id: { $ne: bro._id },
+            id: { $ne: bro.id },
             $or: [{
                 startDate: { $lte: bro.endDate },
                 endDate: { $gte: bro.startDate }}]});
@@ -366,6 +367,22 @@ export class TimeManagementService {
         }
         return deletedHoliday;
     }
+
+    //
+    //
+    //
+
+  async findAllByDepartment(): Promise<ShiftAssignmentDocument[]> {
+  return this.shiftAssignmentModel.find({ departmentId: { $ne: null } }).exec();
+  }
+
+  async findAllByEmployee(): Promise<ShiftAssignmentDocument[]> {
+      return this.shiftAssignmentModel.find({ employeeId: { $ne: null } }).exec();
+  }
+
+  async findAllByPosition(): Promise<ShiftAssignmentDocument[]> {
+      return this.shiftAssignmentModel.find({ positionId: { $ne: null } }).exec();
+  }
 
     //
     //
@@ -570,41 +587,7 @@ export class TimeManagementService {
     //
     //
 
-    /*async getAllShiftAssignmentByDepartment(d: string): Promise<ShiftAssignmentDocument[]> {
-        const s = await this.shiftAssignmentModel
-            .find({ departmentId: new Types.ObjectId(d) })
-            .populate('shiftId');
-
-        for (const bro of s) {
-            handleShiftAssignment(bro);
-            await bro.save();
-        }
-        return s
-    }
-
-    async getAllShiftAssignmentByEmployee(d: string): Promise<ShiftAssignmentDocument[]> {
-        const s = await this.shiftAssignmentModel
-            .find({ employeeId: new Types.ObjectId(d) })
-            .populate('shiftId');
-
-        for (const bro of s) {
-            handleShiftAssignment(bro);
-            await bro.save();
-        }
-        return s
-    }
-
-    async getAllShiftAssignmentByPosition(d: string): Promise<ShiftAssignmentDocument[]> {
-        const s = await this.shiftAssignmentModel
-            .find({ positionId: new Types.ObjectId(d) })
-            .populate('shiftId');
-
-        for (const bro of s) {
-            handleShiftAssignment(bro);
-            await bro.save();
-        }
-        return s
-    }*/
+    
   
     //
     //

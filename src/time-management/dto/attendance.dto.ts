@@ -12,7 +12,6 @@ export class PunchDto {
 }
 
 export class AttendanceRecordDto {
-  _id: Types.ObjectId;
   employeeId: Types.ObjectId;
   punches: PunchDto[];
   totalWorkMinutes: number;
@@ -298,7 +297,6 @@ export class AttendanceCorrectionRequestDto {
     attendanceRecord: Types.ObjectId;
     reason?: string;
     status: CorrectionRequestStatus;
-    _id: Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
 }
