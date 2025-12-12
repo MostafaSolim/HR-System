@@ -4,13 +4,13 @@ import { DocumentType } from '../enums/document-type.enum';
 
 @Schema({ timestamps: true })
 export class Document {
-
   @Prop({ type: Types.ObjectId, ref: 'User' })
   ownerId: Types.ObjectId;
 
   @Prop({
+    type: String,
     enum: DocumentType,
-    required: true
+    required: true,
   })
   type: DocumentType;
 

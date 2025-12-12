@@ -28,15 +28,6 @@ lerna-debug.log*
 .settings/
 *.sublime-workspace
 
-/src/schemas/shared
-
-.log
-
-MISSING.md
-Business.md
-questions.md
-.rar
-
 # IDE - VSCode
 .vscode/*
 !.vscode/settings.json
@@ -45,11 +36,12 @@ questions.md
 !.vscode/extensions.json
 
 # dotenv environment variable files
-../.env
+.env
 .env.development.local
 .env.test.local
 .env.production.local
 .env.local
+*.env
 
 # temp directory
 .temp
@@ -63,5 +55,3 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
-
-*.rar

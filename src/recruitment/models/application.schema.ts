@@ -5,7 +5,6 @@ import { ApplicationStatus } from '../enums/application-status.enum';
 
 @Schema({ timestamps: true })
 export class Application {
-
   @Prop({ type: Types.ObjectId, ref: 'Candidate', required: true })
   candidateId: Types.ObjectId;
 
@@ -16,14 +15,16 @@ export class Application {
   assignedHr?: Types.ObjectId;
 
   @Prop({
+    type: String,
     enum: ApplicationStage,
-    default: ApplicationStage.SCREENING
+    default: ApplicationStage.SCREENING,
   })
   currentStage: ApplicationStage;
 
   @Prop({
+    type: String,
     enum: ApplicationStatus,
-    default: ApplicationStatus.SUBMITTED
+    default: ApplicationStatus.SUBMITTED,
   })
   status: ApplicationStatus;
 }

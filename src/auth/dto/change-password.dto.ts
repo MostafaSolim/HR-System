@@ -2,10 +2,10 @@ import { IsString, MinLength } from 'class-validator';
 
 export class ChangePasswordDto {
   @IsString()
+  @MinLength(6)
   currentPassword: string;
 
   @IsString()
-  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MinLength(6)
   newPassword: string;
 }
-

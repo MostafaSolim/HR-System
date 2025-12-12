@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { Gender, MaritalStatus } from '../enums/employee-profile.enums';
+import { EmployeeSystemRole } from './employee-system-role.schema';
 
 @Schema({ _id: false })
 export class Address {
@@ -33,6 +34,9 @@ export class UserProfileBase {
 
   @Prop({ type: String, required: true, unique: true })
   nationalId: string;
+
+  @Prop({ type: String })
+  password?: string;
 
   // Demographics
   @Prop({ type: String, enum: Object.values(Gender) })
