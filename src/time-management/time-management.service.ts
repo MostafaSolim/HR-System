@@ -1015,11 +1015,6 @@ export class TimeManagementService {
         return rule;
     }
 
-    async createAttendanceCorrection(data: CreateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
-        const record = new this.attendanceCorrectionModel(data);
-        return record.save();
-    }
-
     async updateAttendanceCorrection(id: string,data: UpdateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
         if (!mongoose.Types.ObjectId.isValid(id))
             throw new NotFoundException('attendance correction with id ${id} not found');
@@ -1044,6 +1039,22 @@ export class TimeManagementService {
             throw new NotFoundException('Attendance correction with id ${id} not found');
 
         return deleted;
+    }
+
+    //
+    // NUMBER FIFTEEN
+    // it's like I can hear it
+    //
+
+    async getMyAttendanceCorrections(employeeId: string) {
+        return this.attendanceCorrectionModel
+            .find({ employeeId })
+            .sort({ createdAt: -1 })
+            .exec();
+    }
+
+    async createAttendanceCorrection(employeeId: string, dto: CreateAttendanceCorrectionRequestDto) {
+        return this.submitAttendanceCorrection(employeeId, dto);
     }
 
     //
@@ -1159,15 +1170,22 @@ export class TimeManagementService {
     //
     //
 
-    async submitAttendanceCorrection(employeeId: string,dto: CreateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
-    const newRequest = new this.attendanceCorrectionModel({
+    async submitAttendanceCorrection(
+        employeeId: string,
+        dto: CreateAttendanceCorrectionRequestDto
+    ): Promise<AttendanceCorrectionRequestDocument> {
+        const newRequest = new this.attendanceCorrectionModel({
             ...dto,
+            employeeId,
             submittedBy: employeeId,
-            status: CorrectionRequestStatus.IN_REVIEW,
+            status: CorrectionRequestStatus.SUBMITTED,
             submittedAt: new Date(),
-        });
-        return await newRequest.save();
+      });
+    
+      return newRequest.save();
     }
+
+
 
     async approveAttendanceCorrection(requestId: string,approverId: string,approve: boolean): Promise<AttendanceCorrectionRequestDocument> {
         if (!mongoose.Types.ObjectId.isValid(requestId))
