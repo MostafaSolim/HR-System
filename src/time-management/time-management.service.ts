@@ -146,7 +146,7 @@ function shiftTimeToDate(punchDate: Date, timeStr: string): Date {
   return d;
 }
 
-function applyHRRulesToPunches(punches: PunchDto[], shift: Shift, lateness: LatenessRule): Punch[] {
+function applyHRRulesToPunches(punches: PunchDto[], shift: Shift): Punch[] {
     // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out.
     if (!punches || punches.length === 0) return punches;
     if(!shift.active) return punches;
@@ -154,8 +154,8 @@ function applyHRRulesToPunches(punches: PunchDto[], shift: Shift, lateness: Late
     let snapIn = shift.graceInMinutes ?? 0;
     let snapOut = shift.graceOutMinutes ?? 0;
 
-    snapIn += lateness.gracePeriodMinutes;
-    snapOut += lateness.gracePeriodMinutes;
+    // snapIn += lateness.gracePeriodMinutes;
+    // snapOut += lateness.gracePeriodMinutes;
 
     const referenceDate = punches[0]?.time || new Date(); // any punch to get the day
     const shiftStart = shiftTimeToDate(referenceDate, shift.startTime);

@@ -2,20 +2,24 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { runTimeManagementSeeder } from './time-management/seed';
+import { getConnectionToken } from '@nestjs/mongoose';
+import mongoose from 'mongoose';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  
-  // Enable cookie parser middleware (REQUIRED for reading cookies)
+
   app.use(cookieParser());
-  
-  // Enable CORS to accept requests from any origin (any port)
+
   app.enableCors({
-    origin: true, // Allow all origins
+    origin: true,
     credentials: true,
   });
 
-  // I added swagger sam7oony
+  const connection = app.get<mongoose.Connection>(getConnectionToken());
+  await runTimeManagementSeeder(connection);
+
+  //
   //
   //
   const config = new DocumentBuilder()
@@ -32,4 +36,5 @@ async function bootstrap() {
   
   await app.listen(process.env.PORT ?? 3000);
 }
+
 bootstrap();
