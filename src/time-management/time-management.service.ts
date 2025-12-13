@@ -11,7 +11,7 @@ import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from './dto/schedule.dto
 import { ScheduleRule, ScheduleRuleDocument } from './models/schedule-rule.schema';
 import { ShiftType, ShiftTypeDocument } from './models/shift-type.schema';
 import { OvertimeRule, OvertimeRuleDocument } from './models/overtime-rule.schema';
-import { CorrectionRequestStatus, ShiftAssignmentStatus } from './enums';
+import { CorrectionRequestStatus, PunchType, ShiftAssignmentStatus } from './enums';
 import { CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
 import {AttendanceRecord, AttendanceRecordDocument, Punch} from "./models/attendance-record.schema";
 import { TimeException, TimeExceptionDocument } from './models/time-exception.schema';
@@ -25,7 +25,6 @@ export function isWeekend(date: Date): boolean {
     const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
     return day === 0 || day === 6;
 }
-
 
 export function isHoliday(date: Date, holidays: Date[]): boolean {
     return holidays.some(h => h.toDateString() === date.toDateString());
@@ -140,28 +139,48 @@ function roundTime(date: Date, intervalMinutes: number, mode: 'nearest' | 'ceil'
   return new Date(r);
 }
 
-function applyHRRulesToPunches(punches: PunchDto[]): PunchDto[] {
-    // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out.
-  if (!punches || punches.length === 0) return punches;
-
-  const snapIntervalThingy = 15;
-  const sorted = [...punches].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
-
-  if (sorted[0].type === 'IN') {
-    sorted[0].time = roundTime(new Date(sorted[0].time), snapIntervalThingy, 'floor');
-  }
-
-  if (sorted[sorted.length - 1].type === 'OUT') {
-    sorted[sorted.length - 1].time = roundTime(new Date(sorted[sorted.length - 1].time), snapIntervalThingy, 'ceil');
-  }
-
-  for (let i = 1; i < sorted.length - 1; i++) {
-    sorted[i].time = roundTime(new Date(sorted[i].time), snapIntervalThingy, 'nearest');
-  }
-
-  return sorted;
+function shiftTimeToDate(punchDate: Date, timeStr: string): Date {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  const d = new Date(punchDate);
+  d.setHours(hours, minutes, 0, 0);
+  return d;
 }
 
+function applyHRRulesToPunches(punches: PunchDto[], shift: Shift): Punch[] {
+    // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out.
+    if (!punches || punches.length === 0) return punches;
+    if(!shift.active) return punches;
+
+    const snapIn = shift.graceInMinutes;
+    const snapOut = shift.graceOutMinutes;
+
+    const referenceDate = punches[0]?.time || new Date(); // any punch to get the day
+    const shiftStart = shiftTimeToDate(referenceDate, shift.startTime);
+    const shiftEnd = shiftTimeToDate(referenceDate, shift.endTime);
+
+    let result: Punch[] = punches.map(p => ({ ...p })); // makes a copy bas
+
+    for (let p of result) {
+        if (isInGraceIn(p, shiftStart, snapIn)) {
+            p.time = new Date(shiftStart);
+        }
+        if (isInGraceOut(p, shiftEnd, snapOut)) {
+            p.time = new Date(shiftEnd);
+        }
+    }
+
+    return result;
+}
+
+function isInGraceIn(punch: Punch, shiftStart: Date, snap: number): boolean {
+  return punch.type === PunchType.IN &&
+         punch.time.getTime() <= shiftStart.getTime() + snap * 60_000;
+}
+
+function isInGraceOut(punch: Punch, shiftEnd: Date, snapOut: number): boolean {
+  return punch.type === PunchType.OUT &&
+         punch.time.getTime() >= shiftEnd.getTime() - snapOut * 60_000;
+}
 
 
 @Injectable()
@@ -423,13 +442,18 @@ export class TimeManagementService {
         return this.shiftModel.find().exec();
     }
 
-    async getShift(id: string): Promise<ShiftDocument> {
-        if (!mongoose.Types.ObjectId.isValid(id))
-            throw new NotFoundException('Shift with id ${id} not found');
-        const g = await this.shiftModel.findById(id).exec();
-        if(!g)
-            throw new NotFoundException('Shift with id ${id} not found');
-        return g;
+    async getShift(id: string | Types.ObjectId): Promise<ShiftDocument> {
+        const idStr = id.toString();
+
+        if (!mongoose.Types.ObjectId.isValid(idStr))
+            throw new NotFoundException(`Shift with id ${idStr} not found`);
+      
+        const shift = await this.shiftModel.findById(idStr).exec();
+        
+        if (!shift)
+            throw new NotFoundException(`Shift with id ${idStr} not found`);
+        
+        return shift;
     }
 
     async getShiftsByShiftType(shiftTypeId: string): Promise<ShiftTypeDocument[]> {
@@ -907,29 +931,37 @@ export class TimeManagementService {
         return record;
     }
 
-    async createAttendance(data: CreateAttendanceRecordDto,): Promise<AttendanceRecordDocument> {
-        if (data.punches)
-            data.punches = applyHRRulesToPunches(data.punches);
-        const record = new this.attendanceRecordModel(data);
+    async createAttendance(data: CreateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
+        // Load employee shift
+        const shift = await this.getShift(data.employeeId);
+        const normalizedPunches = data.punches?.length ? applyHRRulesToPunches(data.punches, shift) : [];
+
+        // Create Mongoose document with computed fields internally
+        const record = new this.attendanceRecordModel({
+            ...data,
+            punches: normalizedPunches,
+            totalWorkMinutes: normalizedPunches.length
+            ? normalizedPunches.reduce((sum, _, i, arr) => {
+                if (i % 2 === 0 && arr[i + 1]?.time) {return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;}
+                return sum;
+            }, 0): 0,
+          hasMissedPunch: normalizedPunches.length % 2 !== 0,
+          finalisedForPayroll: typeof data.finalisedForPayroll === 'boolean' ? data.finalisedForPayroll : true,});
         return record.save();
     }
 
-    async updateAttendance(id: string,data: UpdateAttendanceRecordDto,): Promise<AttendanceRecordDocument> {
-        if (!mongoose.Types.ObjectId.isValid(id))
-            throw new NotFoundException('attendance record with id ${id} not found');
+    async updateAttendance(id: string, data: UpdateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
+      if (!mongoose.Types.ObjectId.isValid(id))
+        throw new NotFoundException(`attendance record with id ${id} not found`);
 
-        if(data.punches) //read the thing above - present me has no idea why past me wrote this
-            data.punches = applyHRRulesToPunches(data.punches); //either nest or ts was being a cry baby w idk why
+      const updated = await this.attendanceRecordModel.findByIdAndUpdate(id, data, {new: true,});
 
-        const updated = await this.attendanceRecordModel.findByIdAndUpdate(id, data, {
-            new: true,
-        });
+      if (!updated)
+        throw new NotFoundException(`attendance record with id ${id} not found`);
 
-        if (!updated)
-            throw new NotFoundException('attendance record with id ${id} not found');
-    
-        return updated;
+      return updated;
     }
+
 
     async deleteAttendance(id: string): Promise<AttendanceRecordDocument> {
         if (!mongoose.Types.ObjectId.isValid(id))

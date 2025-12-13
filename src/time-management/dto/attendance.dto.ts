@@ -1,5 +1,5 @@
 import { CorrectionRequestStatus, HolidayType, PunchPolicy, TimeExceptionStatus, TimeExceptionType } from '../enums';
-import { IsArray, ValidateNested, IsDate, IsBoolean, IsDateString, IsEnum, IsMongoId, IsNumber, IsOptional, IsString, Min, IsNotEmpty } from 'class-validator';
+import { IsArray, ValidateNested, IsDate, IsBoolean, IsDateString, IsEnum, IsMongoId, IsNumber, IsOptional, IsString, Min, IsNotEmpty, isNumber } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -61,6 +61,13 @@ export class CreateAttendanceRecordDto {
   @IsBoolean()
   @IsOptional()
   finalisedForPayroll?: boolean;
+
+  @IsOptional()
+  totalWorkMinutes?: number;
+  
+  @IsOptional()
+  @IsBoolean()
+  hasMissedPunch?: boolean;
 }
 
 export class UpdateAttendanceRecordDto {
