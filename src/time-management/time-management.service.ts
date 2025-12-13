@@ -146,13 +146,16 @@ function shiftTimeToDate(punchDate: Date, timeStr: string): Date {
   return d;
 }
 
-function applyHRRulesToPunches(punches: PunchDto[], shift: Shift): Punch[] {
+function applyHRRulesToPunches(punches: PunchDto[], shift: Shift, lateness: LatenessRule): Punch[] {
     // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out.
     if (!punches || punches.length === 0) return punches;
     if(!shift.active) return punches;
 
-    const snapIn = shift.graceInMinutes;
-    const snapOut = shift.graceOutMinutes;
+    let snapIn = shift.graceInMinutes ?? 0;
+    let snapOut = shift.graceOutMinutes ?? 0;
+
+    snapIn += lateness.gracePeriodMinutes;
+    snapOut += lateness.gracePeriodMinutes;
 
     const referenceDate = punches[0]?.time || new Date(); // any punch to get the day
     const shiftStart = shiftTimeToDate(referenceDate, shift.startTime);
@@ -329,7 +332,8 @@ export class TimeManagementService {
     }
 
     // Delete the assignments
-    const result = await this.shiftAssignmentModel.deleteMany({ id: { $in: overlappingAssignments.map(a => a.id) } });
+    const result = await this.shiftAssignmentModel.deleteMany({ _id: { $in: overlappingAssignments.map(a => a._id) } });
+
 
     // Log the deletions (optional)
     console.log(`Deleted ${result.deletedCount} shift assignments overlapping with date range ${startDate.toISOString()} to ${endDate.toISOString()}`);
@@ -405,7 +409,7 @@ export class TimeManagementService {
             throw new NotFoundException('Holiday with id ${id} not found');}
 
         if(updatedHoliday.startDate && updatedHoliday.endDate)
-            this.handleDeletingShiftAssignments(updatedHoliday.startDate, updatedHoliday.endDate)
+            await this.handleDeletingShiftAssignments(updatedHoliday.startDate, updatedHoliday.endDate)
 
         return updatedHoliday;
     }
@@ -413,7 +417,7 @@ export class TimeManagementService {
     async deleteHoliday(id: string): Promise<HolidayDocument> {
         const deletedHoliday = await this.holidayModel.findByIdAndDelete(id).exec();
         if (!deletedHoliday) {
-            throw new NotFoundException('Holiday with id ${id} not found');
+            throw new NotFoundException(`Holiday with id ${id} not found`);
         }
         return deletedHoliday;
     }
@@ -526,10 +530,10 @@ export class TimeManagementService {
 
     async updateShift(id: string, dto: UpdateShiftDto): Promise<ShiftDocument> {
         if( !mongoose.Types.ObjectId.isValid(id))
-            throw new NotFoundException('Shift with id ${id} not found');
+            throw new NotFoundException(`Shift with id ${id} not found`);
         const u = await this.shiftModel.findByIdAndUpdate(id, dto, { new: true });
         if(!u)
-            throw new NotFoundException('Shift with id ${id} not found');
+            throw new NotFoundException(`Shift with id ${id} not found`);
         return u
     }
 
@@ -596,8 +600,8 @@ export class TimeManagementService {
             .populate('shiftId');
 
         for (const bro of s) {
-            this.handleShiftAssignment(bro);
-            this.handleShiftStatus(bro)
+            await this.handleShiftAssignment(bro);
+            await this.handleShiftStatus(bro)
             await bro.save();
         }
         return s
@@ -609,8 +613,8 @@ export class TimeManagementService {
             .populate('shiftId');
 
         for (const bro of s) {
-            this.handleShiftAssignment(bro);
-            this.handleShiftStatus(bro)
+            await this.handleShiftAssignment(bro);
+            await this.handleShiftStatus(bro)
             await bro.save();
         }
         return s
@@ -622,8 +626,8 @@ export class TimeManagementService {
             .populate('shiftId');
 
         for (const bro of s) {
-            this.handleShiftAssignment(bro);
-            this.handleShiftStatus(bro)
+            await this.handleShiftAssignment(bro);
+            await this.handleShiftStatus(bro)
             await bro.save();
         }
         return s
@@ -932,9 +936,9 @@ export class TimeManagementService {
     }
 
     async getShiftEmployee(employeeId: Types.ObjectId): Promise<ShiftDocument> {
-        const s =this.shiftModel.findOne({ employeeId }).exec();
-        console.log("this is the shift currently btw "+s);
-        return s
+        const s = await this.shiftModel.findOne({ employeeId }).exec();
+        console.log("this is the shift currently btw", s);
+        return s;
     }
 
 
@@ -942,7 +946,7 @@ export class TimeManagementService {
         const shift = await this.getShiftEmployee(data.employeeId);
         console.log('SHIFT FOUND:', shift); // 👈 ADD THIS
 
-        const normalizedPunches = data.punches?.length ? applyHRRulesToPunches(data.punches, shift) : [];
+        const normalizedPunches = data.punches?.length ? applyHRRulesToPunches(data.punches, shift,) : [];
 
         const record = new this.attendanceRecordModel({...data,punches: normalizedPunches,totalWorkMinutes: normalizedPunches.length? normalizedPunches.reduce((sum, _, i, arr) => {
             if (i % 2 === 0 && arr[i + 1]?.time) {return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;}
