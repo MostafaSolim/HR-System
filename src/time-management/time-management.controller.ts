@@ -425,9 +425,11 @@ export class TimeManagementController {
     }
 
     @Public()
-    @Roles(SystemRole.HR_ADMIN,SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER,SystemRole.DEPARTMENT_HEAD)
+    //@Roles(SystemRole.HR_ADMIN,SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER,SystemRole.DEPARTMENT_HEAD)
     @Post('attendance')
     async createAttendance(@Body()data: CreateAttendanceRecordDto):Promise<AttendanceRecordDocument > {
+        console.log('Received data:', data); // ADD THIS
+        console.log('Employee ID:', data?.employeeId);
         const n = await this.timeManagementService.createAttendance(data);
         return n
     }

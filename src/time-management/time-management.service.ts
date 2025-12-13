@@ -11,7 +11,7 @@ import { CreateScheduleRuleDto, UpdateScheduleRuleDto } from './dto/schedule.dto
 import { ScheduleRule, ScheduleRuleDocument } from './models/schedule-rule.schema';
 import { ShiftType, ShiftTypeDocument } from './models/shift-type.schema';
 import { OvertimeRule, OvertimeRuleDocument } from './models/overtime-rule.schema';
-import { CorrectionRequestStatus, PunchType, ShiftAssignmentStatus } from './enums';
+import { CorrectionRequestStatus, PunchType, ShiftAssignmentStatus, TimeExceptionStatus, TimeExceptionType } from './enums';
 import { CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
 import {AttendanceRecord, AttendanceRecordDocument, Punch} from "./models/attendance-record.schema";
 import { TimeException, TimeExceptionDocument } from './models/time-exception.schema';
@@ -931,24 +931,45 @@ export class TimeManagementService {
         return record;
     }
 
+    async getShiftEmployee(employeeId: Types.ObjectId): Promise<ShiftDocument> {
+        const s =this.shiftModel.findOne({ employeeId }).exec();
+        console.log("this is the shift currently btw "+s);
+        return s
+    }
+
+
     async createAttendance(data: CreateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
-        // Load employee shift
-        const shift = await this.getShift(data.employeeId);
+        const shift = await this.getShiftEmployee(data.employeeId);
+        console.log('SHIFT FOUND:', shift); // 👈 ADD THIS
+
         const normalizedPunches = data.punches?.length ? applyHRRulesToPunches(data.punches, shift) : [];
 
-        // Create Mongoose document with computed fields internally
-        const record = new this.attendanceRecordModel({
-            ...data,
-            punches: normalizedPunches,
-            totalWorkMinutes: normalizedPunches.length
-            ? normalizedPunches.reduce((sum, _, i, arr) => {
-                if (i % 2 === 0 && arr[i + 1]?.time) {return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;}
-                return sum;
-            }, 0): 0,
-          hasMissedPunch: normalizedPunches.length % 2 !== 0,
-          finalisedForPayroll: typeof data.finalisedForPayroll === 'boolean' ? data.finalisedForPayroll : true,});
-        return record.save();
+        const record = new this.attendanceRecordModel({...data,punches: normalizedPunches,totalWorkMinutes: normalizedPunches.length? normalizedPunches.reduce((sum, _, i, arr) => {
+            if (i % 2 === 0 && arr[i + 1]?.time) {return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;}
+            return sum;
+        }, 0)
+      : 0,
+    hasMissedPunch: normalizedPunches.length % 2 !== 0,
+    finalisedForPayroll: typeof data.finalisedForPayroll === 'boolean' ? data.finalisedForPayroll : true,
+  });
+
+  const savedRecord = await record.save();
+
+  // kol dah just for making a time exception law feeh missed punch
+  if (savedRecord.hasMissedPunch) {
+    await this.timeExceptionModel.create({
+        employeeId: savedRecord.employeeId,
+        attendanceRecordId: savedRecord._id,
+        type: TimeExceptionType.MISSED_PUNCH,
+        assignedTo: savedRecord.employeeId,
+        status: TimeExceptionStatus.OPEN,
+        reason: 'Missed punch detected',
+        });
     }
+    
+    return savedRecord;
+    }
+
 
     async updateAttendance(id: string, data: UpdateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
       if (!mongoose.Types.ObjectId.isValid(id))
