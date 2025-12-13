@@ -5,6 +5,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { PunchType } from '../enums';
 import { Types } from "mongoose";
+import { Punch } from '../models/attendance-record.schema';
 
 export class PunchDto {
   type: PunchType;
@@ -271,6 +272,24 @@ export class UpdateLatenessRuleDto {
   @IsBoolean()
   active?: boolean;
 }
+
+export class AttendanceCorrectionReviewDto {
+  id: string;
+
+  employeeId: string;
+  employeeName: string;
+  employeeNumber: string;
+
+  punches: Punch[];
+
+  hasMissedPunch: boolean;
+  totalWorkMinutes: number;
+
+  reason?: string;
+  status: CorrectionRequestStatus;
+}
+
+
 
 export class CreateAttendanceCorrectionRequestDto {
     @IsNotEmpty()

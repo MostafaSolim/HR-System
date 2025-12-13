@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
-import { CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
+import { AttendanceCorrectionReviewDto, CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from './dto/shift.dto';
 import { Shift, ShiftDocument } from './models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from './models/shift-assignment.schema';
@@ -13,13 +13,13 @@ import { ShiftType, ShiftTypeDocument } from './models/shift-type.schema';
 import { OvertimeRule, OvertimeRuleDocument } from './models/overtime-rule.schema';
 import { CorrectionRequestStatus, ShiftAssignmentStatus } from './enums';
 import { CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
-import {AttendanceRecord, AttendanceRecordDocument} from "./models/attendance-record.schema";
+import {AttendanceRecord, AttendanceRecordDocument, Punch} from "./models/attendance-record.schema";
 import { TimeException, TimeExceptionDocument } from './models/time-exception.schema';
 import { AssignmentStatus } from '../organization-structure/enums/organization-structure.enums';
 import { LatenessRule, LatenessRuleDocument } from './models/lateness-rule.schema';
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from './models/attendance-correction-request.schema';
 import { NotificationLog, NotificationLogDocument } from './models/notification-log.schema';
-import { isNull } from 'util';
+import { EmployeeProfileService } from '@/employee-profile/employee-profile.service';
 
 export function isWeekend(date: Date): boolean {
     const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
@@ -179,6 +179,37 @@ export class TimeManagementService {
         @InjectModel(AttendanceCorrectionRequest.name) private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
         @InjectModel(NotificationLog.name) private readonly notificationModel: Model<NotificationLogDocument>,
     ) {}
+
+    private computeTotalMinutes(punches: Punch[]): number {
+      if (!punches || punches.length < 2) return 0;
+        
+      // Sort punches by time
+      const sorted = [...punches].sort(
+        (a, b) => new Date(a.time).getTime() - new Date(b.time).getTime()
+      );
+    
+      let totalMinutes = 0;
+      let lastIn: Date | null = null;
+    
+      for (const punch of sorted) {
+        if (punch.type === 'IN') {
+          lastIn = new Date(punch.time);
+        }
+    
+        if (punch.type === 'OUT' && lastIn) {
+          const diff =
+            (new Date(punch.time).getTime() - lastIn.getTime()) / 60000;
+          if (diff > 0) {
+            totalMinutes += diff;
+          }
+          lastIn = null;
+        }
+      }
+    
+      return Math.floor(totalMinutes);
+    }
+
+    
 
     async recalcAllShiftStatuses(): Promise<void> {
         const all = await this.shiftAssignmentModel.find();
@@ -1185,18 +1216,39 @@ export class TimeManagementService {
       return newRequest.save();
     }
 
+    //
+    //
+    //
+
+    async getPendingCorrectionsForManager(): Promise<AttendanceCorrectionReviewDto[]> {
+  const requests = await this.attendanceCorrectionModel
+    .find({ status: CorrectionRequestStatus.SUBMITTED })
+    .populate('attendanceRecord')
+    .exec();
+
+  return requests.map((r) => {
+    const record = r.attendanceRecord as AttendanceRecord;
+
+    return {
+      id: r.id,
+      employeeId: r.employeeId.toString(),
+
+      // ⛔ NO EMPLOYEE LOOKUP (not allowed by module wiring)
+      employeeName: 'N/A',
+      employeeNumber: 'N/A',
+
+      punches: record.punches,
+      hasMissedPunch: record.hasMissedPunch,
+      totalWorkMinutes: record.totalWorkMinutes,
+      reason: r.reason,
+      status: r.status,
+    };
+  });
+}
 
 
-    async approveAttendanceCorrection(requestId: string,approverId: string,approve: boolean): Promise<AttendanceCorrectionRequestDocument> {
-        if (!mongoose.Types.ObjectId.isValid(requestId))
-            throw new NotFoundException('Attendance correction request not found');
-        const request = await this.attendanceCorrectionModel.findById(requestId);
-        if (!request) throw new NotFoundException('Request not found');
-        if (request.status !== CorrectionRequestStatus.IN_REVIEW)
-            throw new BadRequestException('Request already processed');
-        request.status = approve ? CorrectionRequestStatus.APPROVED : CorrectionRequestStatus.REJECTED;
-        return request.save();
-    }
+
+
 
     // ========== PAYROLL INTEGRATION STUBS ==========
     // These methods are called by payroll-execution service
