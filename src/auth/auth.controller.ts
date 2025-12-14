@@ -83,6 +83,10 @@ export class AuthController {
         },
       };
     } catch (error) {
+      const result = await this.authService.signIn(loginDto);
+      console.log(result.payload.email)
+      console.log(result.payload)
+
       if (error instanceof HttpException) {
         throw error;
       }

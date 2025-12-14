@@ -314,8 +314,8 @@ export class EmployeeProfileController {
   }
 
   @Get()
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
+  //@HttpCode(HttpStatus.OK)
+  //@UseGuards(RolesGuard)
   @Roles(SystemRole.HR_MANAGER, SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN)
   async getAllProfiles(@CurrentUser() user: JwtPayload) {
     const employees = await this.employeeProfileService.getAllProfiles(

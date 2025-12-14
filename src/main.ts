@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { runTimeManagementSeeder } from './time-management/seed';
 import { getConnectionToken } from '@nestjs/mongoose';
 import mongoose from 'mongoose';
+import { runEmployeeSeeder } from './employee-profile/seed';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule , {
@@ -20,6 +21,7 @@ async function bootstrap() {
 
   const connection = app.get<mongoose.Connection>(getConnectionToken());
   await runTimeManagementSeeder(connection);
+  await runEmployeeSeeder(connection);
 
   //
   //
