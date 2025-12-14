@@ -1039,7 +1039,9 @@ export class TimeManagementService {
     //
 
     async getAllLateness(): Promise<LatenessRuleDocument[]> {
-        return this.latenessRuleModel.find().exec();
+        const all = this.latenessRuleModel.find().exec();
+        if((await all).length>0) await this.setActiveMostRecentLatenessRule();
+        return all;
     }
 
     async getLateness(id: string): Promise<LatenessRuleDocument> {
@@ -1049,12 +1051,14 @@ export class TimeManagementService {
         const rule = await this.latenessRuleModel.findById(id).exec();
         if (!rule)
             throw new NotFoundException('lateness rule with id ${id} not found');
+        await this.setActiveMostRecentLatenessRule();
 
         return rule;
     }
 
     async createLateness(data: CreateLatenessRuleDto,): Promise<LatenessRuleDocument> {
         const record = new this.latenessRuleModel(data);
+        await this.setActiveMostRecentLatenessRule();
         return record.save();
     }
 
@@ -1068,7 +1072,8 @@ export class TimeManagementService {
 
         if (!updated)
             throw new NotFoundException('lateness rule with id ${id} not found');
-    
+        
+        await this.setActiveMostRecentLatenessRule();
         return updated;
     }
 
@@ -1364,6 +1369,29 @@ export class TimeManagementService {
             return 22; // Default working days per month
         }
     }
+
+    //
+    //
+    //
+
+    async setActiveMostRecentLatenessRule(): Promise<void> {
+        await this.latenessRuleModel.updateMany(
+            { active: true }, // Filter for active rules
+            { active: false } // Set all active rules to false
+        );
+
+        const mostRecentRule = await this.latenessRuleModel.findOne()
+            .sort({ _id: -1 })
+            .exec();
+
+        if (mostRecentRule) {
+            mostRecentRule.active = true;
+            await mostRecentRule.save();
+        } else {
+            throw new Error("No lateness rules found.");
+        }
+    }
+
 
 
 }
