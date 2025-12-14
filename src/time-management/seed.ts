@@ -1,16 +1,16 @@
-import mongoose from 'mongoose';
-import { ShiftTypeSchema } from './models/shift-type.schema';
-import { ShiftSchema } from './models/shift.schema';
-import { HolidaySchema } from './models/holiday.schema';
-import { latenessRuleSchema } from './models/lateness-rule.schema';
-import { OvertimeRuleSchema } from './models/overtime-rule.schema';
-import { ScheduleRuleSchema } from './models/schedule-rule.schema';
-import { ShiftAssignmentSchema } from './models/shift-assignment.schema';
-import {
-  PunchPolicy,
-  HolidayType,
-  ShiftAssignmentStatus,
-} from './models/enums';
+import mongoose from 'mongoose'; 
+import { ShiftTypeSchema } from './models/shift-type.schema'; 
+import { ShiftSchema } from './models/shift.schema'; 
+import { HolidaySchema } from './models/holiday.schema'; 
+import { latenessRuleSchema } from './models/lateness-rule.schema'; 
+import { OvertimeRuleSchema } from './models/overtime-rule.schema'; 
+import { ScheduleRuleSchema } from './models/schedule-rule.schema'; 
+import { ShiftAssignmentSchema } from './models/shift-assignment.schema'; 
+import { 
+  PunchPolicy, 
+  HolidayType, 
+  ShiftAssignmentStatus, 
+} from './models/enums'; 
 
 export async function runTimeManagementSeeder(
   connection: mongoose.Connection,
@@ -42,17 +42,21 @@ export async function runTimeManagementSeeder(
   ];
 
   for (const type of shiftTypeSeed) {
-    shiftTypes[type.code] = await ShiftTypeModel.create({
-      code: type.code,
-      name: type.name,
-      active: true,
-    });
+    let shiftType = await ShiftTypeModel.findOne({ code: type.code });
+    if (!shiftType) {
+      shiftType = await ShiftTypeModel.create({
+        code: type.code,
+        name: type.name,
+        active: true,
+      });
+    }
+    shiftTypes[type.code] = shiftType;
   }
 
   /* ===================== SHIFTS (TEMPLATES) ===================== */
   console.log('--- Seeding Shifts (Templates) ---');
 
-  const shifts = await ShiftModel.create([
+  const shiftTemplateSeed = [
     {
       name: 'Fixed Core Hours (9–5)',
       shiftType: shiftTypes.NORMAL.id,
@@ -108,52 +112,74 @@ export async function runTimeManagementSeeder(
       requiresApprovalForOvertime: true,
       active: true,
     },
-  ]);
+  ];
 
-  console.log(`--- ${shifts.length} Shifts seeded ---`);
+  for (const shiftTemplate of shiftTemplateSeed) {
+    let existingShift = await ShiftModel.findOne({
+      name: shiftTemplate.name,
+      shiftType: shiftTemplate.shiftType,
+    });
+    if (!existingShift) {
+      await ShiftModel.create(shiftTemplate);
+    }
+  }
+
+  console.log('--- Shifts seeded ---');
 
   /* ===================== HOLIDAYS ===================== */
-  await HolidayModel.create({
+  const holidaySeed = {
     type: HolidayType.NATIONAL,
     name: 'New Year',
     startDate: new Date('2025-01-01'),
     active: true,
+  };
+  let existingHoliday = await HolidayModel.findOne({
+    name: holidaySeed.name,
+    startDate: holidaySeed.startDate,
   });
+  if (!existingHoliday) {
+    await HolidayModel.create(holidaySeed);
+  }
 
   /* ===================== LATENESS RULE ===================== */
-  await LatenessRuleModel.create({
+  const latenessRuleSeed = {
     name: 'Standard Lateness',
     gracePeriodMinutes: 15,
     deductionForEachMinute: 1,
     active: true,
+  };
+  let existingLatenessRule = await LatenessRuleModel.findOne({
+    name: latenessRuleSeed.name,
   });
+  if (!existingLatenessRule) {
+    await LatenessRuleModel.create(latenessRuleSeed);
+  }
 
   /* ===================== OVERTIME RULE ===================== */
-  await OvertimeRuleModel.create({
+  const overtimeRuleSeed = {
     name: 'Standard Overtime',
     active: true,
     approved: true,
+  };
+  let existingOvertimeRule = await OvertimeRuleModel.findOne({
+    name: overtimeRuleSeed.name,
   });
+  if (!existingOvertimeRule) {
+    await OvertimeRuleModel.create(overtimeRuleSeed);
+  }
 
   /* ===================== SCHEDULE RULE ===================== */
-  await ScheduleRuleModel.create({
+  const scheduleRuleSeed = {
     name: 'Standard Week',
     pattern: 'Mon-Fri',
     active: true,
+  };
+  let existingScheduleRule = await ScheduleRuleModel.findOne({
+    name: scheduleRuleSeed.name,
   });
-
-  /* ===================== SHIFT ASSIGNMENT ===================== */
-  /*
-  if (employees?.bob) {
-    await ShiftAssignmentModel.create({
-      employeeId: employees.bob.id,
-      shiftId: shifts[0].id,
-      startDate: new Date('2025-01-01'),
-      status: ShiftAssignmentStatus.APPROVED,
-    });
+  if (!existingScheduleRule) {
+    await ScheduleRuleModel.create(scheduleRuleSeed);
   }
 
   console.log('--- Time Management Seeding Completed ---');
-*/
-  return { shiftTypes, shifts };
 }

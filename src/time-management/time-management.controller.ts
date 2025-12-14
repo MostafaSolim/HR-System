@@ -279,12 +279,14 @@ export class TimeManagementController {
     }
 
     @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     @Get('shifts/expiring')
-    async getAlmostExpiredShifts():Promise<ShiftDocument[] > {
-        return await this.timeManagementService.getAlmostExpiredShifts(new Date());
-    }
+    async getAlmostExpiredShifts(): Promise<any> {
+    return this.timeManagementService.getAlmostExpiredShifts(new Date());
+  }
 
     @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     @Get('shifts/expired')
     async getAllExpiredShifts():Promise<ShiftAssignmentDocument[] > {
         return await this.timeManagementService.getAllExpiredShifts();
@@ -573,30 +575,35 @@ export class TimeManagementController {
 
     @Public()
     @Get('/notification')
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     async getAllNotification() :Promise<NotificationLogDocument[]>{
         return await this.timeManagementService.getAllNotification();
     }
 
     @Public()
     @Get('notification/:id')
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     async getNotification(@Param('id') id:string):Promise<NotificationLogDocument> {
         return await this.timeManagementService.getNotification(id)
     }
 
     @Public()
     @Put('notification/:id')
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     async updateNotification(@Param('id') id:string,@Body()data: UpdateNotificationLogDto):Promise<NotificationLogDocument > {
         return await this.timeManagementService.updateNotification(id,data);
     }
 
     @Public()
     @Post('notification')
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     async createNotification(@Body()data: CreateNotificationLogDto):Promise<NotificationLogDocument > {
         const n = await this.timeManagementService.createNotification(data);
         return n
     }
 
     @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     @Delete('notification/:id')
     async deleteNotification(@Param('id') id:string) : Promise<NotificationLogDocument > {
         return await this.timeManagementService.deleteNotification(id);
@@ -607,6 +614,7 @@ export class TimeManagementController {
     // if not reviewed before the monthly payroll cut-off date so that payroll processing is not delayed.
 
     @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     @Post('/escalate-pending-requests')
     async escalatePendingRequests() : Promise<{message:string}> {
         return await this.timeManagementService.escalatePendingRequests();

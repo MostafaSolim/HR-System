@@ -20,6 +20,7 @@ import { LatenessRule, LatenessRuleDocument } from './models/lateness-rule.schem
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from './models/attendance-correction-request.schema';
 import { NotificationLog, NotificationLogDocument } from './models/notification-log.schema';
 import { EmployeeProfileService } from '@/employee-profile/employee-profile.service';
+import { runTimeManagementSeeder } from './seed';
 
 export function isWeekend(date: Date): boolean {
     const day = date.getDay(); // 0 = Sunday, 6 = Saturday, 1 = Monday... fahem?
@@ -146,35 +147,6 @@ function shiftTimeToDate(punchDate: Date, timeStr: string): Date {
   return d;
 }
 
-function applyHRRulesToPunches(punches: PunchDto[], shift: Shift): Punch[] {
-    // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out.
-    if (!punches || punches.length === 0) return punches;
-    if(!shift.active) return punches;
-
-    let snapIn = shift.graceInMinutes ?? 0;
-    let snapOut = shift.graceOutMinutes ?? 0;
-
-    // snapIn += lateness.gracePeriodMinutes;
-    // snapOut += lateness.gracePeriodMinutes;
-
-    const referenceDate = punches[0]?.time || new Date(); // any punch to get the day
-    const shiftStart = shiftTimeToDate(referenceDate, shift.startTime);
-    const shiftEnd = shiftTimeToDate(referenceDate, shift.endTime);
-
-    let result: Punch[] = punches.map(p => ({ ...p })); // makes a copy bas
-
-    for (let p of result) {
-        if (isInGraceIn(p, shiftStart, snapIn)) {
-            p.time = new Date(shiftStart);
-        }
-        if (isInGraceOut(p, shiftEnd, snapOut)) {
-            p.time = new Date(shiftEnd);
-        }
-    }
-
-    return result;
-}
-
 function isInGraceIn(punch: Punch, shiftStart: Date, snap: number): boolean {
   return punch.type === PunchType.IN &&
          punch.time.getTime() <= shiftStart.getTime() + snap * 60_000;
@@ -201,6 +173,61 @@ export class TimeManagementService {
         @InjectModel(AttendanceCorrectionRequest.name) private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
         @InjectModel(NotificationLog.name) private readonly notificationModel: Model<NotificationLogDocument>,
     ) {}
+
+    async applyHRRulesToPunches(punches: PunchDto[], shift: Shift): Promise<Punch[]> {
+    // BR-TM-11 The system must allow multiple punches per day, or alternatively use first in/last out. 
+    if (!punches || punches.length === 0) return punches;
+
+    // Ensure shift is not null and active
+    if (!shift || !shift.active) return punches;
+
+    // Initialize grace periods, defaulting to 0 if not provided
+    let snapIn = shift.graceInMinutes ?? 0; 
+    let snapOut = shift.graceOutMinutes ?? 0; 
+
+    // Fetch active lateness rules
+    const activeLateness = await this.latenessRuleModel.find({ active: true }).exec();
+    
+    // If multiple lateness rules are found, set the most recent active rule
+    if (activeLateness.length > 1) {
+        await this.setActiveMostRecentLatenessRule();
+    }
+
+    // If there are any active lateness rules, apply their grace period
+    if (activeLateness.length > 0) {
+        const latenessRule = activeLateness[0];  // Assuming you want the first active lateness rule
+        snapIn += latenessRule.gracePeriodMinutes;  // Apply grace period to snapIn
+        snapOut += latenessRule.gracePeriodMinutes; // Apply grace period to snapOut
+    }
+
+    // Set reference date for the punches
+    const referenceDate = punches[0]?.time || new Date(); // Use the first punch time as reference or current time
+
+    // Calculate shift start and end time
+    const shiftStart = shiftTimeToDate(referenceDate, shift.startTime); 
+    const shiftEnd = shiftTimeToDate(referenceDate, shift.endTime);
+
+    // Ensure shift start and end times are valid
+    if (isNaN(shiftStart.getTime()) || isNaN(shiftEnd.getTime())) {
+        throw new Error('Invalid shift start or end time');
+    }
+
+    // Initialize the result by copying the punches array
+    let result: Punch[] = punches.map(p => ({ ...p })); 
+
+    // Apply grace period rules to each punch
+    for (let p of result) {
+        if (isInGraceIn(p, shiftStart, snapIn)) {
+            p.time = new Date(shiftStart);  // Adjust punch time to shift start if in grace period
+        }
+        if (isInGraceOut(p, shiftEnd, snapOut)) {
+            p.time = new Date(shiftEnd);  // Adjust punch time to shift end if in grace period
+        }
+    }
+
+    return result; 
+}
+
 
     private computeTotalMinutes(punches: Punch[]): number {
       if (!punches || punches.length < 2) return 0;
@@ -284,6 +311,14 @@ export class TimeManagementService {
             }
 
         return assignment;
+    }
+
+    async getAllLateness(): Promise<LatenessRuleDocument[]> {
+        const all = await this.latenessRuleModel.find().exec();
+        if (all.length > 0) {
+            await this.setActiveMostRecentLatenessRule();
+        }
+        return all;
     }
 
 
@@ -460,19 +495,39 @@ export class TimeManagementService {
         return shift;
     }
 
-    async getShiftsByShiftType(shiftTypeId: string): Promise<ShiftTypeDocument[]> {
-        return this.shiftTypeModel.find({ shiftType: shiftTypeId });
-    }
-
     async getAlmostExpiredShifts(beforeDate: Date) {
-    const shifts = await this.shiftModel.find({
-        status: { $ne: ShiftAssignmentStatus.EXPIRED },
-    });
+        const shiftAssignments = await this.shiftAssignmentModel.find({
+            status: { $ne: ShiftAssignmentStatus.EXPIRED },
+        });
 
-    return shifts.filter(s => {
-        const end = combine(new Date(), s.endTime);
-        return end <= beforeDate;});
+        const almostExpiredShifts = shiftAssignments.filter(s => {
+            if (!s.endDate) {
+                return false;
+            }
+
+            return s.endDate <= beforeDate;
+        });
+
+        // balabizo
+        // needs to get all admins and send it to ALL admins
+
+        //const admins = await this.employeeProfileService.getAllAdmins();
+
+        for (const shiftA of almostExpiredShifts) {
+            const message = `Shift with ID ${shiftA._id} is about to expire. Please take action.`;
+
+            const notificationDto: CreateNotificationLogDto = {
+                to: shiftA.employeeId,
+                type: 'SHIFT_NEAR_EXPIRY',
+                message: message,
+            };
+
+            await this.createNotification(notificationDto);
+        }
+
+        return almostExpiredShifts;
     }
+
 
 
     async getAllExpiredShifts(): Promise<ShiftAssignmentDocument[]> {
@@ -942,37 +997,51 @@ export class TimeManagementService {
     }
 
 
-    async createAttendance(data: CreateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
-        const shift = await this.getShiftEmployee(data.employeeId);
-        console.log('SHIFT FOUND:', shift); // 👈 ADD THIS
+    async createAttendance(data: CreateAttendanceRecordDto): Promise<AttendanceRecordDocument> { 
+    try {
+        const shift = await this.getShiftEmployee(data.employeeId); 
+        console.log('SHIFT FOUND:', shift);
 
-        const normalizedPunches = data.punches?.length ? applyHRRulesToPunches(data.punches, shift,) : [];
+        // Ensure we await the result of applying HR rules to punches
+        const normalizedPunches = data.punches?.length ? await this.applyHRRulesToPunches(data.punches, shift) : []; 
 
-        const record = new this.attendanceRecordModel({...data,punches: normalizedPunches,totalWorkMinutes: normalizedPunches.length? normalizedPunches.reduce((sum, _, i, arr) => {
-            if (i % 2 === 0 && arr[i + 1]?.time) {return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;}
-            return sum;
-        }, 0)
-      : 0,
-    hasMissedPunch: normalizedPunches.length % 2 !== 0,
-    finalisedForPayroll: typeof data.finalisedForPayroll === 'boolean' ? data.finalisedForPayroll : true,
-  });
+        // Calculate total work minutes
+        const totalWorkMinutes = normalizedPunches.length ? normalizedPunches.reduce((sum, _, i, arr) => { 
+            if (i % 2 === 0 && arr[i + 1]?.time) {
+                return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;
+            } 
+            return sum; 
+        }, 0) : 0;
 
-  const savedRecord = await record.save();
-
-  // kol dah just for making a time exception law feeh missed punch
-  if (savedRecord.hasMissedPunch) {
-    await this.timeExceptionModel.create({
-        employeeId: savedRecord.employeeId,
-        attendanceRecordId: savedRecord._id,
-        type: TimeExceptionType.MISSED_PUNCH,
-        assignedTo: savedRecord.employeeId,
-        status: TimeExceptionStatus.OPEN,
-        reason: 'Missed punch detected',
+        const record = new this.attendanceRecordModel({
+            ...data,
+            punches: normalizedPunches,
+            totalWorkMinutes,
+            hasMissedPunch: normalizedPunches.length % 2 !== 0, // If odd number of punches, it means there's a missed punch
+            finalisedForPayroll: typeof data.finalisedForPayroll === 'boolean' ? data.finalisedForPayroll : true,
         });
+
+        const savedRecord = await record.save(); 
+
+        // Check if there is a missed punch and create a time exception
+        if (savedRecord.hasMissedPunch) { 
+            await this.timeExceptionModel.create({ 
+                employeeId: savedRecord.employeeId, 
+                attendanceRecordId: savedRecord._id, 
+                type: TimeExceptionType.MISSED_PUNCH, 
+                assignedTo: savedRecord.employeeId, 
+                status: TimeExceptionStatus.OPEN, 
+                reason: 'Missed punch detected', 
+            });
+        }
+
+        return savedRecord; 
+    } catch (error) {
+        console.error("Error creating attendance record:", error);
+        throw new Error("Failed to create attendance record.");
     }
-    
-    return savedRecord;
-    }
+}
+
 
 
     async updateAttendance(id: string, data: UpdateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
@@ -1038,11 +1107,7 @@ export class TimeManagementService {
     //
     //
 
-    async getAllLateness(): Promise<LatenessRuleDocument[]> {
-        const all = this.latenessRuleModel.find().exec();
-        if((await all).length>0) await this.setActiveMostRecentLatenessRule();
-        return all;
-    }
+    
 
     async getLateness(id: string): Promise<LatenessRuleDocument> {
         if (!mongoose.Types.ObjectId.isValid(id))
@@ -1073,7 +1138,10 @@ export class TimeManagementService {
         if (!updated)
             throw new NotFoundException('lateness rule with id ${id} not found');
         
-        await this.setActiveMostRecentLatenessRule();
+        const activeLateness = await this.latenessRuleModel.find({ active: true }).exec(); 
+
+        if (activeLateness.length > 1) {await this.setActiveMostRecentLatenessRule();}
+
         return updated;
     }
 
@@ -1085,6 +1153,9 @@ export class TimeManagementService {
 
         if (!deleted)
             throw new NotFoundException('lateness rule with id ${id} not found');
+
+        if(this.getAllLateness.length === 0)
+            this.reseedLatenessRule();
 
         return deleted;
     }
@@ -1149,6 +1220,19 @@ export class TimeManagementService {
     async createAttendanceCorrection(employeeId: string, dto: CreateAttendanceCorrectionRequestDto) {
         return this.submitAttendanceCorrection(employeeId, dto);
     }
+
+    //
+    //
+    //
+
+    private async seedDatabase() {
+    const connection: mongoose.Connection = mongoose.connection;
+    try {
+      await runTimeManagementSeeder(connection);
+    } catch (error) {
+      console.error('Error during seeding:', error);
+    }
+  }
 
     //
     //
@@ -1219,9 +1303,9 @@ export class TimeManagementService {
         return record;
     }
 
-    async createNotification(data: CreateNotificationLogDto,): Promise<NotificationLogDocument> {
-        const record = new this.notificationModel(data);
-        return record.save();
+    async createNotification(notificationDto: CreateNotificationLogDto) {
+        const notification = new this.notificationModel(notificationDto);
+        return await notification.save();
     }
 
     async updateNotification(id: string,data: UpdateNotificationLogDto,): Promise<NotificationLogDocument> {
@@ -1375,23 +1459,43 @@ export class TimeManagementService {
     //
 
     async setActiveMostRecentLatenessRule(): Promise<void> {
-        await this.latenessRuleModel.updateMany(
-            { active: true }, // Filter for active rules
-            { active: false } // Set all active rules to false
-        );
+    // Deactivate all current active lateness rules
+    await this.latenessRuleModel.updateMany(
+        { active: true }, // Find active rules
+        { active: false } // Set them as inactive
+    );
 
-        const mostRecentRule = await this.latenessRuleModel.findOne()
-            .sort({ _id: -1 })
-            .exec();
+    // Find the most recent lateness rule
+    const mostRecentRule = await this.latenessRuleModel.findOne()
+        .sort({ _id: -1 }) // Sort by the most recent (_id is typically generated incrementally)
+        .exec();
 
-        if (mostRecentRule) {
-            mostRecentRule.active = true;
-            await mostRecentRule.save();
-        } else {
-            throw new Error("No lateness rules found.");
-        }
+    if (mostRecentRule) {
+        mostRecentRule.active = true; // Set the most recent rule as active
+        await mostRecentRule.save(); // Save the updated rule
+    } else {
+        throw new Error("No lateness rules found.");
     }
+}
 
+//
+//
+//
 
+async reseedLatenessRule() {
+  try {
+    console.log('Reseeding LatenessRule...');
+    // You can call your seeding function here, or create a default LatenessRule
+    await this.latenessRuleModel.create({
+      name: 'Standard Lateness',
+      gracePeriodMinutes: 15,
+      deductionForEachMinute: 1,
+      active: true,
+    });
+    console.log('LatenessRule reseeded.');
+  } catch (error) {
+    console.error('Error during LatenessRule reseeding:', error);
+  }
+}
 
 }
