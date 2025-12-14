@@ -11,6 +11,8 @@ export async function runEmployeeSeeder(
   const EmployeeSystemRoleModel = connection.model('EmployeeSystemRole', EmployeeSystemRoleSchema);
   
   console.log('--- Seeding Employee Profiles ---');
+  EmployeeProfileModel.deleteMany({});
+  EmployeeSystemRoleModel.deleteMany({});
 
   const saltRounds = 10;
   const defaultPassword = await bcrypt.hash('123456', saltRounds);
@@ -296,24 +298,26 @@ export async function runEmployeeSeeder(
   /* ===================== EMPLOYEE SYSTEM ROLES ===================== */
   console.log('--- Seeding Employee System Roles ---');
 
-  for (const { employee, role } of createdEmployees) {
-    let existingRole = await EmployeeSystemRoleModel.findOne({
-      employeeProfileId: employee._id
+  for (const { employee, role } of createdEmployees) { 
+    let existingRole = await EmployeeSystemRoleModel.findOne({ 
+      employeeProfileId: employee._id 
     });
 
-    if (!existingRole) {
-      await EmployeeSystemRoleModel.create({
-        employeeProfileId: employee._id,
-        roles: role,
-        permissions: [],
-        isActive: true,
-        createdAt: now,
-        updatedAt: now
+    if (!existingRole) { 
+      const roleDoc = new EmployeeSystemRoleModel({
+        employeeProfileId: employee._id, 
+        roles: role, 
+        permissions: [], 
+        isActive: true, 
+        createdAt: now, 
+        updatedAt: now 
       });
-      console.log(`✓ Created ${role[0]} role for: ${employee.fullName}`);
-    } else {
-      console.log(`✓ Role already exists for: ${employee.fullName} (${role[0]})`);
-    }
+
+      await roleDoc.save();
+      console.log(`✓ Created ${role[0]} role for: ${employee.fullName}`); 
+    } else { 
+      console.log(`✓ Role already exists for: ${employee.fullName} (${role[0]})`); 
+    } 
   }
 
   console.log('--- Employee Seeding Completed ---');
