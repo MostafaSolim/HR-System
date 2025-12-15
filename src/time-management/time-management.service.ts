@@ -382,8 +382,8 @@ export class TimeManagementService {
         if (bro.status === ShiftAssignmentStatus.CANCELLED)
             return bro;
 
-        if (!bro.startDate || !bro.endDate)
-            throw new BadRequestException('Shift assignment must have startDate and endDate');
+        if (!bro.startDate)
+            throw new BadRequestException('Shift assignment must have startDate');
 
         if (bro.startDate >= bro.endDate) 
             throw new BadRequestException('Shift start date must be before end date');
