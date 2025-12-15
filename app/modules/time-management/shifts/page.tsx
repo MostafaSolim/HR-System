@@ -1,54 +1,69 @@
-"use client";
+  "use client";
 
-import { useEffect, useState } from "react";
-import CreateShiftForm from "../components/CreateShiftForm";
-import ShiftList from "../components/ShiftList";
-import { usePathname } from 'next/navigation';
-import s from "../page.module.css";
-import { deleteShift, getAllShifts } from "../api/time-managementApi";
-import Link from "next/link";
+  import { useEffect, useState } from "react";
+  import CreateShiftForm from "../components/CreateShiftForm";
+  import ShiftList from "../components/ShiftList";
+  import Calendar from "../components/Calendar";
+  import s from "../page.module.css";
+  import { deleteShift, getAllShifts, getAllShiftsType } from '../api/index'; 
+  import { Shift, ShiftType } from "../types";
+  import { usePathname, useRouter } from "next/navigation";
 
-export default function ShiftPage() {
-  const [shifts, setShifts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const token = "YOUR_TOKEN_HERE"; // Replace with your auth system
+  export default function ShiftPage() {
+    const [shifts, setShifts] = useState<Shift[]>([]);
+    const [shiftTypes, setShiftTypes] = useState<ShiftType[]>([]);
+    const [loading, setLoading] = useState(true);
 
-  const pathname = usePathname();
-    const href = `${pathname}/shifts`;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [shiftsData, shiftTypesData] = await Promise.all([
+          getAllShifts(),
+          getAllShiftsType()
+        ]);
+        setShifts(shiftsData);
+        setShiftTypes(shiftTypesData);
+      } catch (err) {
+        console.error("Error fetching data:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await getAllShifts(token);
-      console.log("Fetched shifts:", data); // check API response
-      setShifts(data);
-    } catch (err) {
-      console.error("Error fetching shifts:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    useEffect(() => {
+      load();
+    }, []);
 
-  useEffect(() => {
-    load(); // <-- call the outer load function
-  }, []);
+    const handleDelete = async (id: string) => {
+      await deleteShift(id);
+      load();
+    };
 
-  const handleDelete = async (id: string) => {
-    await deleteShift(id, token);
-    load();
-  };
+    const router = useRouter();
+    const pathname = usePathname();
 
-  return (
-    <div className={s.container}>
-      <h1 className={s.header}>Shifts</h1>
+    const goToShiftAssignmentPage = () => {
+      const parts = pathname.split("/").filter(Boolean);
+      parts[parts.length - 1] = "shift-assignment";
+      router.push("/" + parts.join("/"));
+    };
 
-      <CreateShiftForm onCreated={load} />
+    return (
+        <div className={s.container}>
+        <h1 className={s.header}>Shifts</h1>
 
-      {loading ? (
-        <p>Loading...</p>
-      ) : (
-        <ShiftList shifts={shifts} onDelete={handleDelete} />
-      )}
-    </div>
-  );
-}
+        {loading ? (
+          <p>Loading...</p>
+        ) : (
+          <>
+            {/* Pass shiftTypes array properly */}
+            <ShiftList shifts={shifts} shiftTypes={shiftTypes} onDelete={handleDelete} />
+          </>
+        )}
+        <CreateShiftForm onCreated={load} />
+            <button className={s.button}   onClick={() => goToShiftAssignmentPage()}>
+              Assign
+            </button>
+      </div>
+    );
+  }

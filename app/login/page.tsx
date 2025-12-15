@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useAuthNoCheck } from '@/shared/hooks/useAuthNoCheck';
 import { Button, Input, Card } from '@/shared/components';
 import type { LoginDto } from '@/shared/types/auth';
-import styles from './login.module.css';
+{/*import styles from './login.module.css';*/}
+import styles from '../modules/time-management/page.module.css'
 
 export default function LoginPage() {
   const router = useRouter();
@@ -125,7 +126,7 @@ export default function LoginPage() {
 
         <div className={styles.footer}>
           <p>
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <a href="/register" className={styles.link}>
               Register here
             </a>
