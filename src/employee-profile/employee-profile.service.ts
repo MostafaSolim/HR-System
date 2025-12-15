@@ -5,13 +5,16 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectModel, InjectConnection } from '@nestjs/mongoose';
+import { Model, Types, Connection } from 'mongoose';
+import { GridFSBucket } from 'mongodb';
+import { Readable } from 'stream';
 
 import {
   EmployeeProfile,
   EmployeeProfileDocument,
 } from './models/employee-profile.schema';
+import { Candidate, CandidateDocument } from './models/candidate.schema';
 import { EmployeeProfileChangeRequest } from './models/ep-change-request.schema';
 import {
   EmployeeSystemRole,
@@ -32,19 +35,35 @@ import { ReviewChangeRequestDto } from './dto/review-change-request.dto';
 import { SearchEmployeeProfilesDto } from './dto/search-employee-profiles.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateEmployeeProfileAsHrDto } from './dto/update-employee-profile-as-hr.dto';
+import { OrganizationStructureService } from '../organization-structure/organization-structure.service';
 
 @Injectable()
 export class EmployeeProfileService {
+  private profilePictureBucket: GridFSBucket;
+
   constructor(
     @InjectModel(EmployeeProfile.name)
     private readonly profileModel: Model<EmployeeProfileDocument>,
+
+    @InjectModel(Candidate.name)
+    private readonly candidateModel: Model<CandidateDocument>,
 
     @InjectModel(EmployeeProfileChangeRequest.name)
     private readonly changeRequestModel: Model<EmployeeProfileChangeRequest>,
 
     @InjectModel(EmployeeSystemRole.name)
     private readonly roleModel: Model<EmployeeSystemRoleDocument>,
-  ) {}
+
+    @InjectConnection() private connection: Connection,
+
+    private readonly orgStructureService: OrganizationStructureService,
+  ) {
+    // Initialize GridFS bucket for profile pictures
+    // This creates collections: profile_pictures.files and profile_pictures.chunks
+    this.profilePictureBucket = new GridFSBucket(this.connection.db, {
+      bucketName: 'profile_pictures',
+    });
+  }
 
   // =====================================
   // ROLE / PERMISSION HELPERS
@@ -66,6 +85,40 @@ export class EmployeeProfileService {
   // =====================================
   // PROFILE VIEWING
   // =====================================
+
+  /**
+   * Get own profile - supports both employees and candidates
+   */
+  async getMyProfile(userId: string, userType: string) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
+    }
+
+    if (userType === 'candidate') {
+      const profile = await this.candidateModel
+        .findById(userId)
+        .lean()
+        .exec();
+
+      if (!profile) {
+        throw new NotFoundException('Candidate profile not found');
+      }
+
+      return profile;
+    } else {
+      // Default to employee
+      const profile = await this.profileModel
+        .findById(userId)
+        .lean()
+        .exec();
+
+      if (!profile) {
+        throw new NotFoundException('Employee profile not found');
+      }
+
+      return profile;
+    }
+  }
 
   async getOwnProfile(employeeProfileId: string) {
     if (!Types.ObjectId.isValid(employeeProfileId)) {
@@ -97,6 +150,7 @@ export class EmployeeProfileService {
   }
 
   async getAllProfiles(requestingProfileId: string) {
+    // Role authorization is handled by @Roles() decorator in the controller
     const profiles = await this.profileModel.find({}).lean().exec();
     return profiles;
   }
@@ -164,6 +218,49 @@ export class EmployeeProfileService {
       andConditions.push({ contractType: dto.contractType });
     if (dto.workType) andConditions.push({ workType: dto.workType });
 
+    // --- Department filter ---
+    if (dto.departmentId) {
+      andConditions.push({
+        primaryDepartmentId: new Types.ObjectId(dto.departmentId),
+      });
+    }
+
+    // --- Position filter ---
+    if (dto.positionId) {
+      andConditions.push({
+        primaryPositionId: new Types.ObjectId(dto.positionId),
+      });
+    }
+
+    // --- Pay Grade filter ---
+    if (dto.payGradeId) {
+      andConditions.push({ payGradeId: new Types.ObjectId(dto.payGradeId) });
+    }
+
+    // --- Email filters ---
+    if (dto.personalEmail) {
+      orConditions.push({
+        personalEmail: { $regex: dto.personalEmail, $options: 'i' },
+      });
+    }
+    if (dto.workEmail) {
+      orConditions.push({
+        workEmail: { $regex: dto.workEmail, $options: 'i' },
+      });
+    }
+
+    // --- Phone filters ---
+    if (dto.mobilePhone) {
+      orConditions.push({
+        mobilePhone: { $regex: dto.mobilePhone, $options: 'i' },
+      });
+    }
+    if (dto.homePhone) {
+      orConditions.push({
+        homePhone: { $regex: dto.homePhone, $options: 'i' },
+      });
+    }
+
     // --- Filter building ---
     const filter: any = {};
     if (andConditions.length > 0) filter.$and = andConditions;
@@ -177,11 +274,12 @@ export class EmployeeProfileService {
   // =====================================
 
   async updateOwnContactInfo(
-    employeeProfileId: string,
+    userId: string,
     dto: UpdateContactInfoDto,
+    userType: string = 'employee',
   ) {
-    if (!Types.ObjectId.isValid(employeeProfileId)) {
-      throw new NotFoundException('Invalid employee profile ID');
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
     }
 
     const update: Record<string, any> = {};
@@ -199,36 +297,58 @@ export class EmployeeProfileService {
       update.workEmail = dto.workEmail;
     }
 
-    if (Object.keys(update).length === 0) {
-      const existing = await this.profileModel
-        .findById(employeeProfileId)
+    if (userType === 'candidate') {
+      if (Object.keys(update).length === 0) {
+        const existing = await this.candidateModel.findById(userId).lean().exec();
+        if (!existing) {
+          throw new NotFoundException('Candidate profile not found');
+        }
+        return existing;
+      }
+
+      const updated = await this.candidateModel
+        .findByIdAndUpdate(userId, { $set: update }, { new: true })
         .lean()
         .exec();
-      if (!existing) {
+
+      if (!updated) {
+        throw new NotFoundException('Candidate profile not found');
+      }
+
+      return updated;
+    } else {
+      if (Object.keys(update).length === 0) {
+        const existing = await this.profileModel.findById(userId).lean().exec();
+        if (!existing) {
+          throw new NotFoundException('Employee profile not found');
+        }
+        return existing;
+      }
+
+      const updated = await this.profileModel
+        .findByIdAndUpdate(userId, { $set: update }, { new: true })
+        .lean()
+        .exec();
+
+      if (!updated) {
         throw new NotFoundException('Employee profile not found');
       }
-      return existing;
+
+      return updated;
     }
-
-    const updated = await this.profileModel
-      .findByIdAndUpdate(employeeProfileId, { $set: update }, { new: true })
-      .lean()
-      .exec();
-
-    if (!updated) {
-      throw new NotFoundException('Employee profile not found');
-    }
-
-    return updated;
   }
 
   // =====================================
   // SELF-SERVICE: ADDRESS
   // =====================================
 
-  async updateOwnAddress(employeeProfileId: string, dto: UpdateAddressDto) {
-    if (!Types.ObjectId.isValid(employeeProfileId)) {
-      throw new NotFoundException('Invalid employee profile ID');
+  async updateOwnAddress(
+    userId: string,
+    dto: UpdateAddressDto,
+    userType: string = 'employee',
+  ) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
     }
 
     const update: any = {};
@@ -243,27 +363,45 @@ export class EmployeeProfileService {
       update['address.country'] = dto.country;
     }
 
-    if (Object.keys(update).length === 0) {
-      const existing = await this.profileModel
-        .findById(employeeProfileId)
+    if (userType === 'candidate') {
+      if (Object.keys(update).length === 0) {
+        const existing = await this.candidateModel.findById(userId).lean().exec();
+        if (!existing) {
+          throw new NotFoundException('Candidate profile not found');
+        }
+        return existing;
+      }
+
+      const updated = await this.candidateModel
+        .findByIdAndUpdate(userId, { $set: update }, { new: true })
         .lean()
         .exec();
-      if (!existing) {
+
+      if (!updated) {
+        throw new NotFoundException('Candidate profile not found');
+      }
+
+      return updated;
+    } else {
+      if (Object.keys(update).length === 0) {
+        const existing = await this.profileModel.findById(userId).lean().exec();
+        if (!existing) {
+          throw new NotFoundException('Employee profile not found');
+        }
+        return existing;
+      }
+
+      const updated = await this.profileModel
+        .findByIdAndUpdate(userId, { $set: update }, { new: true })
+        .lean()
+        .exec();
+
+      if (!updated) {
         throw new NotFoundException('Employee profile not found');
       }
-      return existing;
+
+      return updated;
     }
-
-    const updated = await this.profileModel
-      .findByIdAndUpdate(employeeProfileId, { $set: update }, { new: true })
-      .lean()
-      .exec();
-
-    if (!updated) {
-      throw new NotFoundException('Employee profile not found');
-    }
-
-    return updated;
   }
 
   // =====================================
@@ -271,36 +409,214 @@ export class EmployeeProfileService {
   // =====================================
 
   async updateOwnProfilePicture(
-    employeeProfileId: string,
+    userId: string,
     dto: UpdateProfilePictureDto,
+    userType: string = 'employee',
   ) {
-    if (!Types.ObjectId.isValid(employeeProfileId)) {
-      throw new NotFoundException('Invalid employee profile ID');
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
     }
 
-    const updated = await this.profileModel
-      .findByIdAndUpdate(
-        employeeProfileId,
-        { $set: { profilePictureUrl: dto.profilePictureUrl } },
+    if (userType === 'candidate') {
+      const updated = await this.candidateModel
+        .findByIdAndUpdate(
+          userId,
+          { $set: { profilePictureUrl: dto.profilePictureUrl } },
+          { new: true },
+        )
+        .lean()
+        .exec();
+
+      if (!updated) {
+        throw new NotFoundException('Candidate profile not found');
+      }
+
+      return updated;
+    } else {
+      const updated = await this.profileModel
+        .findByIdAndUpdate(
+          userId,
+          { $set: { profilePictureUrl: dto.profilePictureUrl } },
+          { new: true },
+        )
+        .lean()
+        .exec();
+
+      if (!updated) {
+        throw new NotFoundException('Employee profile not found');
+      }
+
+      return updated;
+    }
+  }
+
+  // =====================================
+  // PROFILE PICTURE GRIDFS UPLOAD/DOWNLOAD
+  // =====================================
+
+  /**
+   * Upload profile picture to GridFS
+   * Stores GridFS file ID in profilePictureUrl field (as string)
+   */
+  async uploadProfilePicture(
+    userId: string,
+    file: any, // Express.Multer.File - file buffer from memory storage
+    userType: string = 'employee',
+  ) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
+    }
+
+    // Validate user exists
+    let user;
+    if (userType === 'candidate') {
+      user = await this.candidateModel.findById(userId).lean().exec();
+      if (!user) throw new NotFoundException('Candidate not found');
+    } else {
+      user = await this.profileModel.findById(userId).lean().exec();
+      if (!user) throw new NotFoundException('Employee profile not found');
+    }
+
+    // Upload file to GridFS
+    const filename = `${userId}-${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`;
+
+    // Create upload stream
+    const uploadStream = this.profilePictureBucket.openUploadStream(filename, {
+      metadata: {
+        userId,
+        userType,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+        uploadedAt: new Date(),
+      },
+    });
+
+    // Convert buffer to readable stream
+    const readableStream = new Readable();
+    readableStream.push(file.buffer);
+    readableStream.push(null); // End the stream
+
+    const { fileId } = await new Promise<{ fileId: string; filename: string }>(
+      (resolve, reject) => {
+        readableStream
+          .pipe(uploadStream)
+          .on('finish', () => {
+            resolve({
+              fileId: uploadStream.id.toString(),
+              filename,
+            });
+          })
+          .on('error', (error) => {
+            reject(error);
+          });
+      },
+    );
+
+    // Store GridFS file ID in profilePictureUrl field (no schema change needed)
+    if (userType === 'candidate') {
+      await this.candidateModel.findByIdAndUpdate(
+        userId,
+        { $set: { profilePictureUrl: fileId } },
         { new: true },
-      )
-      .lean()
-      .exec();
-
-    if (!updated) {
-      throw new NotFoundException('Employee profile not found');
+      );
+    } else {
+      await this.profileModel.findByIdAndUpdate(
+        userId,
+        { $set: { profilePictureUrl: fileId } },
+        { new: true },
+      );
     }
 
-    return updated;
+    return {
+      fileId,
+      filename,
+      message: 'Profile picture uploaded successfully',
+    };
+  }
+
+  /**
+   * Get profile picture file stream from GridFS
+   * @param userId - The user ID (employee or candidate)
+   * @param userType - 'employee' or 'candidate'
+   * @returns File stream and metadata
+   */
+  async getProfilePictureFile(userId: string, userType: string = 'employee') {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
+    }
+
+    // Get user profile to find profilePictureUrl
+    let user;
+    if (userType === 'candidate') {
+      user = await this.candidateModel.findById(userId).lean().exec();
+      if (!user) throw new NotFoundException('Candidate not found');
+    } else {
+      user = await this.profileModel.findById(userId).lean().exec();
+      if (!user) throw new NotFoundException('Employee profile not found');
+    }
+
+    const profilePictureUrl = (user as any).profilePictureUrl;
+    if (!profilePictureUrl) {
+      throw new NotFoundException('Profile picture not found');
+    }
+
+    // Check if profilePictureUrl is a GridFS file ID (24 hex characters = ObjectId)
+    if (!this.isGridFSFile(profilePictureUrl)) {
+      // If it's not a GridFS ID, it might be a URL - return null to indicate external URL
+      throw new NotFoundException('Profile picture is stored externally (URL), not in GridFS');
+    }
+
+    const fileMetadata = await this.getGridFSFileMetadata(profilePictureUrl);
+    if (!fileMetadata) throw new NotFoundException('Profile picture file not found in GridFS');
+
+    const fileStream = this.downloadProfilePictureFromGridFS(profilePictureUrl);
+
+    return {
+      stream: fileStream,
+      metadata: fileMetadata,
+    };
+  }
+
+  /**
+   * Download a profile picture file from GridFS
+   * @param fileId - The GridFS file ID (as string from profilePictureUrl)
+   * @returns Readable stream of the file
+   */
+  private downloadProfilePictureFromGridFS(fileId: string): Readable {
+    const objectId = new Types.ObjectId(fileId);
+    return this.profilePictureBucket.openDownloadStream(objectId);
+  }
+
+  /**
+   * Get file metadata from GridFS
+   * @param fileId - The GridFS file ID (as string)
+   * @returns File metadata
+   */
+  private async getGridFSFileMetadata(fileId: string): Promise<any | null> {
+    const objectId = new Types.ObjectId(fileId);
+    const files = await this.profilePictureBucket.find({ _id: objectId }).toArray();
+    return files.length > 0 ? files[0] : null;
+  }
+
+  /**
+   * Check if profilePictureUrl is a GridFS ID (ObjectId format)
+   */
+  private isGridFSFile(profilePictureUrl: string): boolean {
+    // GridFS file IDs are MongoDB ObjectIds (24 hex characters)
+    return /^[0-9a-fA-F]{24}$/.test(profilePictureUrl);
   }
 
   // =====================================
   // SELF-SERVICE: COMBINED PROFILE UPDATE
   // =====================================
 
-  async updateMyProfile(employeeProfileId: string, dto: UpdateMyProfileDto) {
-    if (!Types.ObjectId.isValid(employeeProfileId)) {
-      throw new NotFoundException('Invalid employee profile ID');
+  async updateMyProfile(
+    userId: string,
+    dto: UpdateMyProfileDto,
+    userType: string = 'employee',
+  ) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException('Invalid user ID');
     }
 
     const update: Record<string, any> = {};
@@ -335,27 +651,51 @@ export class EmployeeProfileService {
       update.profilePictureUrl = dto.profilePictureUrl;
     }
 
-    if (Object.keys(update).length === 0) {
-      const existing = await this.profileModel
-        .findById(employeeProfileId)
+    // Biography (US-E2-12)
+    if (dto.biography !== undefined) {
+      update.biography = dto.biography;
+    }
+
+    // Use appropriate model based on userType
+    if (userType === 'candidate') {
+      if (Object.keys(update).length === 0) {
+        const existing = await this.candidateModel.findById(userId).lean().exec();
+        if (!existing) {
+          throw new NotFoundException('Candidate profile not found');
+        }
+        return existing;
+      }
+
+      const updated = await this.candidateModel
+        .findByIdAndUpdate(userId, { $set: update }, { new: true })
         .lean()
         .exec();
-      if (!existing) {
+
+      if (!updated) {
+        throw new NotFoundException('Candidate profile not found');
+      }
+
+      return updated;
+    } else {
+      if (Object.keys(update).length === 0) {
+        const existing = await this.profileModel.findById(userId).lean().exec();
+        if (!existing) {
+          throw new NotFoundException('Employee profile not found');
+        }
+        return existing;
+      }
+
+      const updated = await this.profileModel
+        .findByIdAndUpdate(userId, { $set: update }, { new: true })
+        .lean()
+        .exec();
+
+      if (!updated) {
         throw new NotFoundException('Employee profile not found');
       }
-      return existing;
+
+      return updated;
     }
-
-    const updated = await this.profileModel
-      .findByIdAndUpdate(employeeProfileId, { $set: update }, { new: true })
-      .lean()
-      .exec();
-
-    if (!updated) {
-      throw new NotFoundException('Employee profile not found');
-    }
-
-    return updated;
   }
 
   // =====================================
@@ -501,9 +841,64 @@ export class EmployeeProfileService {
       'lastAppraisalTemplateId',
     ];
 
+    // Handle name synchronization
+    // Priority: If individual name components are provided, use them to compute fullName
+    // If only fullName is provided, parse it into components
+    const hasIndividualNames =
+      dto.firstName !== undefined ||
+      dto.middleName !== undefined ||
+      dto.lastName !== undefined;
+    const hasFullName = dto.fullName !== undefined;
+
+    if (hasIndividualNames) {
+      // Get current profile to use existing values for components not being updated
+      const currentProfile = await this.profileModel.findById(profileId).lean().exec();
+      if (!currentProfile) {
+        throw new NotFoundException('Employee profile not found');
+      }
+
+      // Use provided values or existing values
+      const firstName = dto.firstName ?? (currentProfile as any).firstName ?? '';
+      const middleName = dto.middleName ?? (currentProfile as any).middleName;
+      const lastName = dto.lastName ?? (currentProfile as any).lastName ?? '';
+
+      // Compute fullName from components
+      const computedFullName = middleName
+        ? `${firstName} ${middleName} ${lastName}`.trim()
+        : `${firstName} ${lastName}`.trim();
+
+      // Update individual components if provided
+      if (dto.firstName !== undefined) update.firstName = firstName;
+      if (dto.middleName !== undefined) update.middleName = middleName;
+      if (dto.lastName !== undefined) update.lastName = lastName;
+      
+      // Always update fullName when individual components are updated
+      update.fullName = computedFullName;
+    } else if (hasFullName && !hasIndividualNames) {
+      // Parse fullName into components (simple parsing: split by spaces)
+      const nameParts = dto.fullName.trim().split(/\s+/);
+      if (nameParts.length >= 2) {
+        update.firstName = nameParts[0];
+        update.lastName = nameParts[nameParts.length - 1];
+        update.middleName =
+          nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : undefined;
+        update.fullName = dto.fullName.trim();
+      } else {
+        // If only one word, treat as firstName
+        update.firstName = dto.fullName.trim();
+        update.lastName = '';
+        update.fullName = dto.fullName.trim();
+      }
+    }
+
     for (const key of Object.keys(dto)) {
       const value = (dto as any)[key];
       if (value === undefined || value === null) continue;
+
+      // Skip name fields as they're handled above
+      if (['firstName', 'middleName', 'lastName', 'fullName'].includes(key)) {
+        continue;
+      }
 
       if (dateFields.includes(key)) {
         update[key] = new Date(value as string);
@@ -533,6 +928,14 @@ export class EmployeeProfileService {
 
     if (!updated) {
       throw new NotFoundException('Employee profile not found');
+    }
+
+    // Sync roles if position or department was updated
+    if (dto.primaryPositionId !== undefined || dto.primaryDepartmentId !== undefined) {
+      // Run role sync asynchronously to avoid blocking the response
+      this.orgStructureService.syncEmployeeRoles(profileId).catch((error) => {
+        console.error('Error syncing employee roles after profile update:', error);
+      });
     }
 
     return updated;

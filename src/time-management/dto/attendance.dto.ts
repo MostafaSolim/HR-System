@@ -5,6 +5,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { PunchType } from '../enums';
 import { Types } from "mongoose";
+import { Punch } from '../models/attendance-record.schema';
 
 export class PunchDto {
   type: PunchType;
@@ -12,6 +13,7 @@ export class PunchDto {
 }
 
 export class AttendanceRecordDto {
+  _id: Types.ObjectId;
   employeeId: Types.ObjectId;
   punches: PunchDto[];
   totalWorkMinutes: number;
@@ -60,6 +62,13 @@ export class CreateAttendanceRecordDto {
   @IsBoolean()
   @IsOptional()
   finalisedForPayroll?: boolean;
+
+  @IsOptional()
+  totalWorkMinutes?: number;
+  
+  @IsOptional()
+  @IsBoolean()
+  hasMissedPunch?: boolean;
 }
 
 export class UpdateAttendanceRecordDto {
@@ -272,6 +281,24 @@ export class UpdateLatenessRuleDto {
   active?: boolean;
 }
 
+export class AttendanceCorrectionReviewDto {
+  id: string;
+
+  employeeId: string;
+  employeeName: string;
+  employeeNumber: string;
+
+  punches: Punch[];
+
+  hasMissedPunch: boolean;
+  totalWorkMinutes: number;
+
+  reason?: string;
+  status: CorrectionRequestStatus;
+}
+
+
+
 export class CreateAttendanceCorrectionRequestDto {
     @IsNotEmpty()
     employeeId: Types.ObjectId;
@@ -297,6 +324,7 @@ export class AttendanceCorrectionRequestDto {
     attendanceRecord: Types.ObjectId;
     reason?: string;
     status: CorrectionRequestStatus;
+    _id: Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
 }

@@ -2,20 +2,28 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { runTimeManagementSeeder } from './time-management/seed';
+import { getConnectionToken } from '@nestjs/mongoose';
+import mongoose from 'mongoose';
+import { runEmployeeSeeder } from './employee-profile/seed';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  
-  // Enable cookie parser middleware (REQUIRED for reading cookies)
+  const app = await NestFactory.create(AppModule , {
+        logger: ['log', 'error', 'warn', 'debug', 'verbose']
+  });
+
   app.use(cookieParser());
-  
-  // Enable CORS to accept requests from any origin (any port)
+
   app.enableCors({
-    origin: true, // Allow all origins
+    origin: true,
     credentials: true,
   });
 
-  // I added swagger sam7oony
+  const connection = app.get<mongoose.Connection>(getConnectionToken());
+  await runTimeManagementSeeder(connection);
+  await runEmployeeSeeder(connection);
+
+  //
   //
   //
   const config = new DocumentBuilder()
@@ -31,5 +39,7 @@ async function bootstrap() {
   //
   
   await app.listen(process.env.PORT ?? 3000);
+  console.log(`Application is running on: ${await app.getUrl()}`);
 }
+
 bootstrap();
