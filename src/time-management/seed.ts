@@ -58,7 +58,7 @@ export async function runTimeManagementSeeder(
 
   const shiftTemplateSeed = [
     {
-      name: 'Fixed Core Hours (9–5)',
+      name: 'Fixed Core Hours (9 to 5)',
       shiftType: shiftTypes.NORMAL.id,
       startTime: '09:00',
       endTime: '17:00',
@@ -69,7 +69,7 @@ export async function runTimeManagementSeeder(
       active: true,
     },
     {
-      name: 'Flex-Time (8–6)',
+      name: 'Flex-Time (8 to 6)',
       shiftType: shiftTypes.NORMAL.id,
       startTime: '08:00',
       endTime: '18:00',
@@ -91,7 +91,7 @@ export async function runTimeManagementSeeder(
       active: true,
     },
     {
-      name: 'Rotational – Week A',
+      name: 'Rotational Week A',
       shiftType: shiftTypes.ROTATIONAL.id,
       startTime: '07:00',
       endTime: '15:00',
@@ -130,7 +130,7 @@ export async function runTimeManagementSeeder(
   const holidaySeed = {
     type: HolidayType.NATIONAL,
     name: 'New Year',
-    startDate: new Date('2025-01-01'),
+    startDate: new Date('2026-01-01'),
     active: true,
   };
   let existingHoliday = await HolidayModel.findOne({

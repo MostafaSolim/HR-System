@@ -714,12 +714,24 @@ export class TimeManagementService {
         return bro.save();
     }
 
-    async createShiftAssignmentByEmployee(shiftData: CreateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
-        const bro = new this.shiftAssignmentModel(shiftData);
-        if(!bro) throw new NotFoundException('Could not create shift assignment for this employee');
-        this.handleShiftAssignment(bro);
-        return bro.save();
-    }
+    async createShiftAssignmentByEmployee(dto: CreateShiftAssignmentDtoEmployee) : Promise<ShiftAssignmentDocument> {
+  const assignment = new this.shiftAssignmentModel({
+    employeeId: new Types.ObjectId(dto.employeeId),
+    shiftId: new Types.ObjectId(dto.shiftId),
+    scheduleRuleId: dto.scheduleRuleId
+      ? new Types.ObjectId(dto.scheduleRuleId)
+      : undefined,
+    startDate: dto.startDate, // ✅ Date
+    endDate: dto.endDate,
+    status: dto.status ?? ShiftAssignmentStatus.PENDING,
+  });
+
+  // 🔴 IMPORTANT: call AFTER full document creation
+  await this.handleShiftAssignment(assignment);
+
+  return assignment.save();
+}
+
 
     async createShiftAssignmentByPosition(shiftData: CreateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
         const bro = new this.shiftAssignmentModel(shiftData);
@@ -793,8 +805,8 @@ export class TimeManagementService {
 
     async deleteShiftAssignmentByEmployee(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid employee ID');}
-  
-        const deleted = await this.shiftAssignmentModel.findOneAndDelete({ employeeId: new Types.ObjectId(id) });
+        const objectId = new Types.ObjectId(id);
+        const deleted = await this.shiftAssignmentModel.findOneAndDelete(objectId);
     
         if (!deleted) throw new NotFoundException('Shift not found for this employee')
     
@@ -804,8 +816,9 @@ export class TimeManagementService {
     async deleteShiftAssignmentByPosition(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid position ID');}
   
-        const deletedShift = await this.shiftAssignmentModel.findOneAndDelete({ positionId: new Types.ObjectId(id) });
-    
+        const objectId = new Types.ObjectId(id);
+        const deletedShift = await this.shiftAssignmentModel.findOneAndDelete(objectId);
+
         if (!deletedShift) {throw new NotFoundException('Shift not found for this position')}
     
         return deletedShift;
@@ -814,8 +827,9 @@ export class TimeManagementService {
     async deleteShiftAssignmentByDepartment(id: string): Promise<ShiftAssignmentDocument> {
         if (!Types.ObjectId.isValid(id)) {throw new Error('Invalid department ID')}
   
-        const deletedShift = await this.shiftAssignmentModel.findOneAndDelete({ departmentId: new Types.ObjectId(id) });
-    
+        const objectId = new Types.ObjectId(id);
+        const deletedShift = await this.shiftAssignmentModel.findOneAndDelete(objectId);    
+        
         if (!deletedShift) {throw new NotFoundException('Shift not found for this department')}
     
         return deletedShift;
@@ -1154,8 +1168,11 @@ export class TimeManagementService {
         if (!deleted)
             throw new NotFoundException('lateness rule with id ${id} not found');
 
-        if(this.getAllLateness.length === 0)
-            this.reseedLatenessRule();
+        const countBefore = await this.latenessRuleModel.countDocuments();
+
+        if (countBefore <= 1) {
+           throw new BadRequestException('Cannot delete the last lateness rule. System must have at least one rule.');
+    }
 
         return deleted;
     }
