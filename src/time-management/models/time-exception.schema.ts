@@ -27,3 +27,23 @@ export class TimeException {
 }
 
 export const TimeExceptionSchema = SchemaFactory.createForClass(TimeException);
+
+/*
+export enum TimeExceptionType {
+  MISSED_PUNCH = 'MISSED_PUNCH',
+  LATE = 'LATE',
+  EARLY_LEAVE = 'EARLY_LEAVE',
+  SHORT_TIME = 'SHORT_TIME',
+  OVERTIME_REQUEST = 'OVERTIME_REQUEST',
+  MANUAL_ADJUSTMENT = 'MANUAL_ADJUSTMENT',
+}
+
+export enum TimeExceptionStatus {
+  OPEN = 'OPEN',
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  ESCALATED = 'ESCALATED',
+  RESOLVED = 'RESOLVED',
+}
+*/

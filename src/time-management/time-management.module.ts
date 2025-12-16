@@ -38,6 +38,7 @@ import {
   latenessRuleSchema,
 } from './models/lateness-rule.schema';
 import { HolidaySchema, Holiday } from './models/holiday.schema';
+import { EmployeeSystemRole, EmployeeSystemRoleSchema } from '../employee-profile/models/employee-system-role.schema';
 
 @Module({
   imports: [
@@ -57,10 +58,11 @@ import { HolidaySchema, Holiday } from './models/holiday.schema';
       { name: ShiftAssignment.name, schema: ShiftAssignmentSchema },
       { name: LatenessRule.name, schema: latenessRuleSchema },
       { name: Holiday.name, schema: HolidaySchema },
+      { name: EmployeeSystemRole.name, schema: EmployeeSystemRoleSchema },
     ]),
   ],
   controllers: [TimeManagementController],
   providers: [TimeManagementService],
   exports: [TimeManagementService],
 })
-export class TimeManagementModule {}
+export class TimeManagementModule { }
