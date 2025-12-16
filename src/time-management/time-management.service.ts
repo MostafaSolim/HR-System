@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
-import { AttendanceCorrectionReviewDto, CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
+import { AttendanceCorrectionReviewDto, CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, CreatePunchDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from './dto/shift.dto';
 import { Shift, ShiftDocument } from './models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from './models/shift-assignment.schema';
@@ -1515,4 +1515,28 @@ async reseedLatenessRule() {
   }
 }
 
+//
+//
+//
+    async addPunchToAttendance(id: string, punch: CreatePunchDto) {
+      const record = await this.attendanceRecordModel.findById(id);
+      if (!record) {
+        throw new NotFoundException('Attendance record not found');
+      }
+
+      const lastPunch = record.punches.at(-1);
+
+      if (lastPunch?.type === punch.type) {
+        throw new BadRequestException(
+          `Cannot punch ${punch.type} twice in a row`
+        );
+      }
+
+      record.punches.push({
+        type: punch.type,
+        time: new Date(punch.time),
+      });
+
+      return record.save();
+    }
 }
