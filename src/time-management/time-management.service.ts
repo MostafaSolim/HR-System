@@ -1,5 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
@@ -560,62 +559,68 @@ export class TimeManagementService {
         return almostExpiredShifts;
     }
 
-    @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
-    async handleAttendanceCorrectionEscalation() {
-        const logger = new Logger('AttendanceCorrectionEscalation');
-        logger.log('Running attendance correction escalation job...');
+    async getIgnoredCorrectionRequests(beforeDate: Date) {
+        // Find all correction requests that are not in a final state
+        const attendanceCorrections = await this.attendanceCorrectionModel
+            .find({
+                status: { $ne: CorrectionRequestStatus.APPROVED }, // Use your actual status enum
+            })
+            .lean(); // Use lean for better performance since we just need data
 
-        // Find all correction requests that are submitted and older than 3 days
-        const threeDaysAgo = new Date();
-        threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+        // Check which ones have been pending for too long
+        const ignored = attendanceCorrections.filter(request => {
+            // Extract creation date from ObjectId
+            const createdAt = request._id.getTimestamp();
 
-        const ignoredRequests = await this.attendanceCorrectionModel.find({
-            status: CorrectionRequestStatus.SUBMITTED,
-            createdAt: { $lt: threeDaysAgo },
-        }).exec();
+            // Calculate how many days old this request is
+            const daysSinceCreation = Math.floor(
+                (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24)
+            );
 
-        if (ignoredRequests.length === 0) {
-            logger.log('No ignored attendance correction requests found.');
-            return;
-        }
+            // Define your threshold (e.g., 3 days)
+            const thresholdDays = 3;
 
-        logger.log(`Found ${ignoredRequests.length} ignored requests. Escalating...`);
+            // Check if the request is older than threshold AND still pending
+            const isTooOld = daysSinceCreation >= thresholdDays;
+            const isStillPending = request.status === CorrectionRequestStatus.SUBMITTED; // Or whatever your "pending" status is
 
-        // Get Admin IDs once
+            return isTooOld && isStillPending;
+        });
+
+        // Create notifications for ALL admins
         const adminRoles = await this.employeeSystemRoleModel.find({
             roles: { $in: [SystemRole.SYSTEM_ADMIN, SystemRole.HR_ADMIN] }
         }).select('employeeProfileId').lean();
+
         const adminIds = [...new Set(adminRoles.map(r => r.employeeProfileId))];
 
-        for (const request of ignoredRequests) {
-            // Update status to ESCALATED
-            request.status = CorrectionRequestStatus.ESCALATED;
-            await request.save();
-
-            const createdAt = request['createdAt'] as Date; // Mongoose timestamps
+        for (const request of ignored) {
+            // Extract creation date for the message
+            const createdAt = request._id.getTimestamp();
             const daysOld = Math.floor(
                 (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24)
             );
 
-            const message = `Attendance Correction Request ${request._id} submitted ${daysOld} days ago has been automatically escalated due to inactivity.`;
+            const message = `Attendance Correction Request ${request._id} submitted ${daysOld} days ago (on ${createdAt.toDateString()}) is still pending. Please review it.`;
 
-            // Notify Employee
+            // Notify Employee (the one who submitted the request)
             await this.createNotification({
                 to: request.employeeId,
-                type: 'ESCALATED_ATTENDANCE_CORRECTION',
-                message: "Your attendance correction request has been escalated to HR due to delay.",
+                type: 'IGNORED_ATTENDANCE_CORRECTION_REQUEST',
+                message: "Your attendance correction request has been pending for too long!",
             });
 
             // Notify Admins
             for (const adminId of adminIds) {
                 await this.createNotification({
                     to: adminId,
-                    type: 'ESCALATED_ATTENDANCE_CORRECTION',
+                    type: 'IGNORED_ATTENDANCE_CORRECTION_REQUEST',
                     message: message,
                 });
             }
         }
-        logger.log('Escalation job completed.');
+
+        return ignored;
     }
 
     async getAllExpiredShifts(): Promise<ShiftAssignmentDocument[]> {
@@ -1480,29 +1485,52 @@ export class TimeManagementService {
     //
 
     async getPendingCorrectionsForManager(): Promise<AttendanceCorrectionReviewDto[]> {
+        // Fetch requests WITHOUT populate to avoid CastError if attendanceRecord is invalid ("")
         const requests = await this.attendanceCorrectionModel
             .find({ status: CorrectionRequestStatus.SUBMITTED })
-            .populate('attendanceRecord')
+            .lean() // Use lean for speed and to get raw objects
             .exec();
 
-        return requests.map((r) => {
-            const record = r.attendanceRecord as AttendanceRecord;
+        // Filter out requests with invalid attendanceRecord IDs
+        const validRequests = requests.filter(r =>
+            r.attendanceRecord &&
+            mongoose.Types.ObjectId.isValid(r.attendanceRecord.toString())
+        );
 
-            return {
-                id: r.id,
-                employeeId: r.employeeId.toString(),
+        // Collect IDs to fetch
+        const recordIds = validRequests.map(r => r.attendanceRecord);
 
-                // ⛔ NO EMPLOYEE LOOKUP (not allowed by module wiring)
-                employeeName: 'N/A',
-                employeeNumber: 'N/A',
+        // Fetch AttendanceRecords manually
+        const records = await this.attendanceRecordModel.find({
+            _id: { $in: recordIds }
+        }).lean();
 
-                punches: record.punches,
-                hasMissedPunch: record.hasMissedPunch,
-                totalWorkMinutes: record.totalWorkMinutes,
-                reason: r.reason,
-                status: r.status,
-            };
-        });
+        // Create a map for O(1) lookup
+        const recordMap = new Map(records.map(rec => [rec._id.toString(), rec]));
+
+        // Map requests to DTOs
+        const results: AttendanceCorrectionReviewDto[] = [];
+
+        for (const r of validRequests) {
+            const record = recordMap.get(r.attendanceRecord.toString());
+
+            // If record exists (it should, unless deleted), add to results
+            if (record) {
+                results.push({
+                    id: r._id.toString(),
+                    employeeId: r.employeeId.toString(),
+                    employeeName: 'N/A', // ⛔ NO EMPLOYEE LOOKUP
+                    employeeNumber: 'N/A',
+                    punches: record.punches,
+                    hasMissedPunch: record.hasMissedPunch,
+                    totalWorkMinutes: record.totalWorkMinutes,
+                    reason: r.reason,
+                    status: r.status,
+                });
+            }
+        }
+
+        return results;
     }
 
 
@@ -1565,6 +1593,74 @@ export class TimeManagementService {
             console.error('Error calculating work days in month:', error);
             return 22; // Default working days per month
         }
+    }
+
+    async getEmployeeOvertimeHours(employeeId: string, periodDate: Date): Promise<number> {
+        try {
+            const startOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth(), 1);
+            const endOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth() + 1, 0);
+            endOfMonth.setHours(23, 59, 59, 999);
+
+            const attendanceRecords = await this.attendanceRecordModel.find({
+                employeeId: new Types.ObjectId(employeeId),
+                'punches.time': { $gte: startOfMonth, $lte: endOfMonth },
+                finalisedForPayroll: true
+            });
+
+            // Calculate overtime based on assumption of 8 hours (480 mins) standard workday
+            // or use specific Overtime Rules if linked.
+            // For now, simpler calculation: Total Work Minutes - (8 * 60) * days
+            // Better: Sum of max(0, dailyMinutes - 480)
+
+            let totalOvertimeMinutes = 0;
+            const STANDARD_WORK_MINUTES = 480; // 8 hours
+
+            for (const record of attendanceRecords) {
+                if (record.totalWorkMinutes > STANDARD_WORK_MINUTES) {
+                    totalOvertimeMinutes += (record.totalWorkMinutes - STANDARD_WORK_MINUTES);
+                }
+            }
+
+            return Math.floor(totalOvertimeMinutes / 60);
+        } catch (error) {
+            console.error('Error calculating overtime:', error);
+            return 0;
+        }
+    }
+
+    async getEmployeeAbsenceDays(employeeId: string, periodDate: Date): Promise<number> {
+        try {
+            // 1. Calculate Expected Work Days
+            const expectedWorkDays = await this.getWorkDaysInMonth(periodDate);
+
+            // 2. Count Actual Attendance Days
+            const startOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth(), 1);
+            const endOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth() + 1, 0);
+            endOfMonth.setHours(23, 59, 59, 999);
+
+            const presenceCount = await this.attendanceRecordModel.countDocuments({
+                employeeId: new Types.ObjectId(employeeId),
+                'punches.time': { $gte: startOfMonth, $lte: endOfMonth },
+                totalWorkMinutes: { $gt: 0 } // Must have actually worked
+            });
+
+            // 3. Difference is Absence
+            // Note: This matches "No Show". Paid leaves should be handled by Leaves module subtraction in Payroll.
+            // But if Payroll asks TimeManagement for "Absence", it usually means "Days they should have been here but weren't".
+            const absence = Math.max(0, expectedWorkDays - presenceCount);
+            return absence;
+        } catch (error) {
+            console.error('Error calculating absence:', error);
+            return 0;
+        }
+    }
+
+    async getUnpaidLeaves(employeeId: string, periodDate: Date): Promise<number> {
+        // Time Management might not strictly track "Leave Requests" if they are in another module.
+        // But if we had them, we'd query here.
+        // Returning 0 as per strictly "Time Management" scope (unless we sync with Leaves).
+        // Since Plan said "Verify existing Pull methods", and this was not in the original list but in my plan, I add a stub.
+        return 0;
     }
 
     //
