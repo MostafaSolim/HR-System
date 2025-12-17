@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
@@ -559,68 +560,62 @@ export class TimeManagementService {
         return almostExpiredShifts;
     }
 
-    async getIgnoredCorrectionRequests(beforeDate: Date) {
-        // Find all correction requests that are not in a final state
-        const attendanceCorrections = await this.attendanceCorrectionModel
-            .find({
-                status: { $ne: CorrectionRequestStatus.APPROVED }, // Use your actual status enum
-            })
-            .lean(); // Use lean for better performance since we just need data
+    @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+    async handleAttendanceCorrectionEscalation() {
+        const logger = new Logger('AttendanceCorrectionEscalation');
+        logger.log('Running attendance correction escalation job...');
 
-        // Check which ones have been pending for too long
-        const ignored = attendanceCorrections.filter(request => {
-            // Extract creation date from ObjectId
-            const createdAt = request._id.getTimestamp();
+        // Find all correction requests that are submitted and older than 3 days
+        const threeDaysAgo = new Date();
+        threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
-            // Calculate how many days old this request is
-            const daysSinceCreation = Math.floor(
-                (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24)
-            );
+        const ignoredRequests = await this.attendanceCorrectionModel.find({
+            status: CorrectionRequestStatus.SUBMITTED,
+            createdAt: { $lt: threeDaysAgo },
+        }).exec();
 
-            // Define your threshold (e.g., 3 days)
-            const thresholdDays = 3;
+        if (ignoredRequests.length === 0) {
+            logger.log('No ignored attendance correction requests found.');
+            return;
+        }
 
-            // Check if the request is older than threshold AND still pending
-            const isTooOld = daysSinceCreation >= thresholdDays;
-            const isStillPending = request.status === CorrectionRequestStatus.SUBMITTED; // Or whatever your "pending" status is
+        logger.log(`Found ${ignoredRequests.length} ignored requests. Escalating...`);
 
-            return isTooOld && isStillPending;
-        });
-
-        // Create notifications for ALL admins
+        // Get Admin IDs once
         const adminRoles = await this.employeeSystemRoleModel.find({
             roles: { $in: [SystemRole.SYSTEM_ADMIN, SystemRole.HR_ADMIN] }
         }).select('employeeProfileId').lean();
-
         const adminIds = [...new Set(adminRoles.map(r => r.employeeProfileId))];
 
-        for (const request of ignored) {
-            // Extract creation date for the message
-            const createdAt = request._id.getTimestamp();
+        for (const request of ignoredRequests) {
+            // Update status to ESCALATED
+            request.status = CorrectionRequestStatus.ESCALATED;
+            await request.save();
+
+            const createdAt = request['createdAt'] as Date; // Mongoose timestamps
             const daysOld = Math.floor(
                 (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24)
             );
 
-            const message = `Attendance Correction Request ${request._id} submitted ${daysOld} days ago (on ${createdAt.toDateString()}) is still pending. Please review it.`;
+            const message = `Attendance Correction Request ${request._id} submitted ${daysOld} days ago has been automatically escalated due to inactivity.`;
 
-            // Notify Employee (the one who submitted the request)
+            // Notify Employee
             await this.createNotification({
                 to: request.employeeId,
-                type: 'IGNORED_ATTENDANCE_CORRECTION_REQUEST',
-                message: "Your attendance correction request has been pending for too long!",
+                type: 'ESCALATED_ATTENDANCE_CORRECTION',
+                message: "Your attendance correction request has been escalated to HR due to delay.",
             });
 
             // Notify Admins
             for (const adminId of adminIds) {
                 await this.createNotification({
                     to: adminId,
-                    type: 'IGNORED_ATTENDANCE_CORRECTION_REQUEST',
+                    type: 'ESCALATED_ATTENDANCE_CORRECTION',
                     message: message,
                 });
             }
         }
-
-        return ignored;
+        logger.log('Escalation job completed.');
     }
 
     async getAllExpiredShifts(): Promise<ShiftAssignmentDocument[]> {

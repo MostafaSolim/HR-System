@@ -44,12 +44,11 @@ import { RolesGuard } from '@/auth';
 
 //@ApiBearerAuth()
 //@UseGuards(RolesGuard)
-
 @Controller('time-management')
 export class TimeManagementController {
     constructor(private readonly timeManagementService: TimeManagementService) { }
 
-    /*@Roles(SystemRole.SYSTEM_ADMIN, HR_Manager) @UseGuards(AuthGuard, authorizationGaurd)    
+    /*@Roles(SystemRole.SYSTEM_ADMIN, HR_Manager)    
     @Post('/permissions')
     async defineTimeManagementPermissions(@Body() dto: { action: string; allowedRoles: string[] }[]) {
         return this.timeManagementService.defineTimeManagementPermissions(dto);
@@ -547,10 +546,11 @@ export class TimeManagementController {
         return await this.timeManagementService.updateAttendanceCorrection(id, data);
     }
 
-    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER)
+    @Public()
     @Post('attendanceCorrection')
     async createAttendanceCorrection(@Req() req, @Body() dto: CreateAttendanceCorrectionRequestDto): Promise<AttendanceCorrectionRequestDocument> {
-        return this.timeManagementService.createAttendanceCorrection(req.user.id, dto);
+        const id = req?.user?.id || dto.employeeId;
+        return this.timeManagementService.createAttendanceCorrection(id, dto);
     }
 
 
@@ -631,9 +631,10 @@ export class TimeManagementController {
     //
 
 
+    @Public()
     @Post('attendanceCorrection/submit')
     async submitAttendanceCorrection(@Body() data: CreateAttendanceCorrectionRequestDto, @Req() req): Promise<AttendanceCorrectionRequestDocument> {
-        const employeeId = req.user.id;
+        const employeeId = req?.user?.id || data.employeeId;
         return await this.timeManagementService.submitAttendanceCorrection(employeeId, data);
     }
 
