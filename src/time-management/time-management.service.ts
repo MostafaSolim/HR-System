@@ -394,7 +394,7 @@ export class TimeManagementService {
 
         const query: any = {
             employeeId: bro.employeeId,
-            id: { $ne: bro.id },
+            _id: { $ne: bro._id },
             status: { $ne: ShiftAssignmentStatus.CANCELLED }, // Ignore cancelled
             $or: [
                 { endDate: { $gte: bro.startDate } },
@@ -408,9 +408,6 @@ export class TimeManagementService {
         }
 
         const overlaps = await this.shiftAssignmentModel.findOne(query);
-
-        if (overlaps)
-            throw new BadRequestException('Shift overlaps with an existing assignment');
 
         if (bro.endDate < now)
             bro.status = ShiftAssignmentStatus.EXPIRED;
@@ -486,6 +483,10 @@ export class TimeManagementService {
 
     async findAllByPosition(): Promise<ShiftAssignmentDocument[]> {
         return this.shiftAssignmentModel.find({ positionId: { $ne: null } }).exec();
+    }
+
+    async findAllShiftAssignments(): Promise<ShiftAssignmentDocument[]> {
+        return this.shiftAssignmentModel.find().exec();
     }
 
     //
@@ -808,21 +809,40 @@ export class TimeManagementService {
     }
 
     async createShiftAssignmentByEmployee(dto: CreateShiftAssignmentDtoEmployee): Promise<ShiftAssignmentDocument> {
-        const assignment = new this.shiftAssignmentModel({
-            employeeId: new Types.ObjectId(dto.employeeId),
-            shiftId: new Types.ObjectId(dto.shiftId),
-            scheduleRuleId: dto.scheduleRuleId
-                ? new Types.ObjectId(dto.scheduleRuleId)
-                : undefined,
-            startDate: dto.startDate, // ✅ Date
-            endDate: dto.endDate,
-            status: dto.status ?? ShiftAssignmentStatus.PENDING,
-        });
+        try {
+            // Validate that we have required fields
+            if (!dto.employeeId) {
+                throw new BadRequestException('employeeId is required');
+            }
+            if (!dto.shiftId) {
+                throw new BadRequestException('shiftId is required');
+            }
+            if (!dto.startDate) {
+                throw new BadRequestException('startDate is required');
+            }
 
-        // 🔴 IMPORTANT: call AFTER full document creation
-        await this.handleShiftAssignment(assignment);
+            const assignment = new this.shiftAssignmentModel({
+                employeeId: new Types.ObjectId(dto.employeeId),
+                shiftId: new Types.ObjectId(dto.shiftId),
+                scheduleRuleId: dto.scheduleRuleId
+                    ? new Types.ObjectId(dto.scheduleRuleId)
+                    : undefined,
+                startDate: dto.startDate, // ✅ Date
+                endDate: dto.endDate,
+                status: dto.status ?? ShiftAssignmentStatus.PENDING,
+            });
 
-        return assignment.save();
+            // 🔴 IMPORTANT: call AFTER full document creation
+            await this.handleShiftAssignment(assignment);
+
+            return assignment.save();
+        } catch (error) {
+            console.error('Error creating shift assignment by employee:', error);
+            if (error.name === 'BadRequestException') {
+                throw error;
+            }
+            throw new BadRequestException(`Failed to create shift assignment: ${error.message}`);
+        }
     }
 
 
@@ -1127,7 +1147,7 @@ export class TimeManagementService {
                 ...data,
                 punches: normalizedPunches,
                 totalWorkMinutes,
-                hasMissedPunch: normalizedPunches.length % 2 !== 0, // If odd number of punches, it means there's a missed punch
+                hasMissedPunch: normalizedPunches.length % 2 !== 0, // If odd number of punches, it def means there's missed punch
                 finalisedForPayroll: typeof data.finalisedForPayroll === 'boolean' ? data.finalisedForPayroll : true,
             });
 

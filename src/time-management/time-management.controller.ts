@@ -102,6 +102,13 @@ export class TimeManagementController {
         return this.timeManagementService.findAllByPosition();
     }
 
+    @Public()
+    @Get('/shift-assignments')
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN)
+    getAllShiftAssignments(): Promise<ShiftAssignmentDocument[]> {
+        return this.timeManagementService.findAllShiftAssignments();
+    }
+
 
     //
     //
