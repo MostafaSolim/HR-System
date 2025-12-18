@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
-import { AttendanceCorrectionReviewDto, CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, CreatePunchDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
+import { AttendanceCorrectionReviewDto, CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, CreatePunchDto, CreateTimeExceptionDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from './dto/shift.dto';
 import { Shift, ShiftDocument } from './models/shift.schema';
 import { ShiftAssignment, ShiftAssignmentDocument } from './models/shift-assignment.schema';
@@ -151,13 +151,21 @@ function shiftTimeToDate(punchDate: Date, timeStr: string): Date {
 }
 
 function isInGraceIn(punch: Punch, shiftStart: Date, snap: number): boolean {
+    const punchTime = punch.time.getTime();
+    const startTime = shiftStart.getTime();
+    // Snap if within 30 mins before or 'snap' mins after
     return punch.type === PunchType.IN &&
-        punch.time.getTime() <= shiftStart.getTime() + snap * 60_000;
+        punchTime >= startTime - 30 * 60_000 &&
+        punchTime <= startTime + snap * 60_000;
 }
 
 function isInGraceOut(punch: Punch, shiftEnd: Date, snapOut: number): boolean {
+    const punchTime = punch.time.getTime();
+    const endTime = shiftEnd.getTime();
+    // Snap if within 'snapOut' mins before or 30 mins after
     return punch.type === PunchType.OUT &&
-        punch.time.getTime() >= shiftEnd.getTime() - snapOut * 60_000;
+        punchTime >= endTime - snapOut * 60_000 &&
+        punchTime <= endTime + 30 * 60_000;
 }
 
 
@@ -204,8 +212,14 @@ export class TimeManagementService {
             snapOut += latenessRule.gracePeriodMinutes; // Apply grace period to snapOut
         }
 
+        // Initialize the result by copying and ensuring Date objects
+        let result: Punch[] = punches.map(p => ({
+            type: p.type,
+            time: new Date(p.time)
+        }));
+
         // Set reference date for the punches
-        const referenceDate = punches[0]?.time || new Date(); // Use the first punch time as reference or current time
+        const referenceDate = result[0]?.time || new Date();
 
         // Calculate shift start and end time
         const shiftStart = shiftTimeToDate(referenceDate, shift.startTime);
@@ -215,9 +229,6 @@ export class TimeManagementService {
         if (isNaN(shiftStart.getTime()) || isNaN(shiftEnd.getTime())) {
             throw new Error('Invalid shift start or end time');
         }
-
-        // Initialize the result by copying the punches array
-        let result: Punch[] = punches.map(p => ({ ...p }));
 
         // Apply grace period rules to each punch
         for (let p of result) {
@@ -231,6 +242,53 @@ export class TimeManagementService {
 
         return result;
     }
+
+    private async evaluateInPunchAgainstShift(
+        punchIn: Date,
+        shift: ShiftDocument,
+        date: Date
+    ): Promise<{
+        isLate: boolean;
+        lateMinutes: number;
+        graceEndTime: Date;
+    }> {
+        // base grace from shift
+        let graceInMinutes = shift.graceInMinutes ?? 0;
+
+        // add lateness rule grace
+        const latenessRule = await this.latenessRuleModel.findOne({ active: true });
+        if (latenessRule) {
+            graceInMinutes += latenessRule.gracePeriodMinutes;
+        }
+
+        // build shift start for this date
+        const shiftStart = this.buildDateFromTime(shift.startTime, date);
+
+        // end of grace window
+        const graceEndTime = new Date(
+            shiftStart.getTime() + graceInMinutes * 60_000
+        );
+
+        // calculate lateness
+        if (punchIn <= graceEndTime) {
+            return {
+                isLate: false,
+                lateMinutes: 0,
+                graceEndTime,
+            };
+        }
+
+        const lateMinutes = Math.floor(
+            (punchIn.getTime() - graceEndTime.getTime()) / 60_000
+        );
+
+        return {
+            isLate: true,
+            lateMinutes,
+            graceEndTime,
+        };
+    }
+
 
 
     private computeTotalMinutes(punches: Punch[]): number {
@@ -454,9 +512,6 @@ export class TimeManagementService {
         if (!updatedHoliday) {
             throw new NotFoundException('Holiday with id ${id} not found');
         }
-
-        if (updatedHoliday.startDate && updatedHoliday.endDate)
-            await this.handleDeletingShiftAssignments(updatedHoliday.startDate, updatedHoliday.endDate)
 
         return updatedHoliday;
     }
@@ -712,7 +767,6 @@ export class TimeManagementService {
         if (!newHoliday || !newHoliday.startDate || !newHoliday.endDate)
             throw new NotFoundException('Could not create holiday');
 
-        this.handleDeletingShiftAssignments(newHoliday.startDate, newHoliday.endDate)
         return newHoliday.save();
     }
 
@@ -1144,29 +1198,35 @@ export class TimeManagementService {
             attendanceDate.setHours(0, 0, 0, 0);
 
             console.log(`Creating attendance for employee ${data.employeeId} on date: ${attendanceDate.toDateString()}`);
-            console.log(`First punch time: ${firstPunchTime.toISOString()}`);
 
-            // Get shift for employee on this date
-            const { shift, assignment } = await this.getShiftForEmployeeOnDate(
+            // Get shift assignment for employee on this date
+            const { assignment } = await this.getShiftForEmployeeOnDate(
                 new Types.ObjectId(data.employeeId),
                 attendanceDate
             );
 
-            if (!shift) {
+            // Finding the shift OF the shiftassignment
+            // potato represents the Shift document linked to the Assignment
+            const potato = assignment ? (assignment.shiftId as unknown as ShiftDocument) : null;
+            if (!potato) {
                 console.warn(`No shift found for employee ${data.employeeId} on ${attendanceDate.toDateString()}`);
                 // Check if it's a holiday
                 const isHoliday = await this.isDateHoliday(attendanceDate);
                 if (isHoliday) {
                     console.log(`Date ${attendanceDate.toDateString()} is a holiday`);
                 }
-            } else {
-                console.log(`Shift found: ${shift.name} (${shift.startTime} - ${shift.endTime})`);
             }
 
-            // Apply HR rules to punches if shift exists
-            const normalizedPunches = (data.punches?.length && shift)
-                ? await this.applyHRRulesToPunches(data.punches, shift)
-                : (data.punches || []);
+            // Ensure all punch times are Date objects (using sorted punches)
+            const punchesToProcess: PunchDto[] = sortedPunches.map(p => ({
+                ...p,
+                time: new Date(p.time)
+            }));
+
+            // Apply HR rules to punches if shift exists (now using potato)
+            const normalizedPunches = (punchesToProcess.length && potato)
+                ? await this.applyHRRulesToPunches(punchesToProcess, potato)
+                : (punchesToProcess || []);
 
             // Calculate total work minutes
             const totalWorkMinutes = normalizedPunches.length ? this.computeTotalMinutes(normalizedPunches) : 0;
@@ -1174,6 +1234,7 @@ export class TimeManagementService {
             // Create attendance record
             const record = new this.attendanceRecordModel({
                 ...data,
+                employeeId: new Types.ObjectId(data.employeeId), // Ensure it's a Types.ObjectId
                 punches: normalizedPunches,
                 totalWorkMinutes,
                 hasMissedPunch: normalizedPunches.length % 2 !== 0, // Odd number = missed punch
@@ -1207,11 +1268,12 @@ export class TimeManagementService {
             return savedRecord;
         } catch (error) {
             console.error("Error creating attendance record:", error);
-            throw new Error("Failed to create attendance record.");
+            if (error instanceof BadRequestException || error instanceof NotFoundException) {
+                throw error;
+            }
+            throw new Error(`Failed to create attendance record: ${error.message}`);
         }
     }
-
-
 
     async updateAttendance(id: string, data: UpdateAttendanceRecordDto): Promise<AttendanceRecordDocument> {
         if (!mongoose.Types.ObjectId.isValid(id))
@@ -1224,7 +1286,6 @@ export class TimeManagementService {
 
         return updated;
     }
-
 
     async deleteAttendance(id: string): Promise<AttendanceRecordDocument> {
         if (!mongoose.Types.ObjectId.isValid(id))
@@ -1318,17 +1379,31 @@ export class TimeManagementService {
      * Check if a date falls on a configured holiday (vacation package)
      */
     async isDateHoliday(date: Date): Promise<boolean> {
+        const startOfDay = new Date(date);
+        startOfDay.setHours(0, 0, 0, 0);
+
+        const endOfDay = new Date(date);
+        endOfDay.setHours(23, 59, 59, 999);
+
         const holiday = await this.holidayModel.findOne({
             active: true,
-            startDate: { $lte: date },
             $or: [
-                { endDate: { $gte: date } },
-                { endDate: null } // Single day holiday (startDate == holiday date)
-            ]
+                // Multi-day holiday
+                {
+                    startDate: { $lte: endOfDay },
+                    endDate: { $gte: startOfDay },
+                },
+                // Single-day holiday
+                {
+                    startDate: { $gte: startOfDay, $lte: endOfDay },
+                    endDate: null,
+                },
+            ],
         }).exec();
 
         return !!holiday;
     }
+
 
     /**
      * Determine if a time exception should be created based on punch timing
@@ -1594,7 +1669,7 @@ export class TimeManagementService {
         return record;
     }
 
-    async createTimeException(data: CreateAttendanceRecordDto,): Promise<TimeExceptionDocument> {
+    async createTimeException(data: CreateTimeExceptionDto,): Promise<TimeExceptionDocument> {
         const record = new this.timeExceptionModel(data);
         return record.save();
     }
@@ -1937,15 +2012,6 @@ export class TimeManagementService {
         const record = await this.attendanceRecordModel.findById(id);
         if (!record) { throw new NotFoundException('Attendance record not found'); }
 
-        const empID = record.employeeId;
-        const shiftAssignment = await this.shiftAssignmentModel.find({
-            employeeId: empID
-        });
-        const shiftId = shiftAssignment
-        const shift = await this.shiftAssignmentModel.find({
-            employeeId: empID
-        });
-
         const lastPunch = record.punches.at(-1);
 
         if (lastPunch?.type === punch.type) {
@@ -1954,23 +2020,57 @@ export class TimeManagementService {
             );
         }
 
+        // Add the new punch
         record.punches.push({
             type: punch.type,
             time: new Date(punch.time),
         });
 
+        // Determine the date for shift lookup (use the first punch date)
+        const referenceDate = record.punches[0]?.time || new Date(punch.time);
+
+        // Get shift for employee on this date
+        const { shift } = await this.getShiftForEmployeeOnDate(record.employeeId, referenceDate);
+
+        if (shift) {
+            // Re-apply HR rules to all punches to ensure consistency
+            const punchDtos: PunchDto[] = record.punches.map(p => ({
+                type: p.type,
+                time: new Date(p.time)
+            }));
+            record.punches = await this.applyHRRulesToPunches(punchDtos, shift);
+        }
+
         // Recalculate hasMissedPunch (odd number of punches = incomplete)
         record.hasMissedPunch = record.punches.length % 2 !== 0;
 
         // Recalculate totalWorkMinutes
-        record.totalWorkMinutes = record.punches.reduce((sum, _, i, arr) => {
-            if (i % 2 === 0 && arr[i + 1]?.time) {
-                return sum + (arr[i + 1].time.getTime() - arr[i].time.getTime()) / 60000;
-            }
-            return sum;
-        }, 0);
+        record.totalWorkMinutes = this.computeTotalMinutes(record.punches);
 
-        return record.save();
+        // Save the updated record
+        const savedRecord = await record.save();
+
+        // Check and create time exception if necessary
+        const exceptionCheck = await this.shouldCreateTimeException(
+            record.employeeId,
+            record.punches,
+            referenceDate
+        );
+
+        if (exceptionCheck.shouldCreate) {
+            console.log(`Creating time exception for punch addition: ${exceptionCheck.type} - ${exceptionCheck.reason}`);
+
+            await this.timeExceptionModel.create({
+                employeeId: savedRecord.employeeId,
+                attendanceRecordId: savedRecord._id,
+                type: exceptionCheck.type,
+                assignedTo: savedRecord.employeeId,
+                status: TimeExceptionStatus.OPEN,
+                reason: exceptionCheck.reason || 'Time exception detected via punch addition',
+            });
+        }
+
+        return savedRecord;
     }
 
     /*
