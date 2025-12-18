@@ -1,16 +1,16 @@
-import mongoose from 'mongoose'; 
-import { ShiftTypeSchema } from './models/shift-type.schema'; 
-import { ShiftSchema } from './models/shift.schema'; 
-import { HolidaySchema } from './models/holiday.schema'; 
-import { latenessRuleSchema } from './models/lateness-rule.schema'; 
-import { OvertimeRuleSchema } from './models/overtime-rule.schema'; 
-import { ScheduleRuleSchema } from './models/schedule-rule.schema'; 
-import { ShiftAssignmentSchema } from './models/shift-assignment.schema'; 
-import { 
-  PunchPolicy, 
-  HolidayType, 
-  ShiftAssignmentStatus, 
-} from './models/enums'; 
+import mongoose from 'mongoose';
+import { ShiftTypeSchema } from './models/shift-type.schema';
+import { ShiftSchema } from './models/shift.schema';
+import { HolidaySchema } from './models/holiday.schema';
+import { latenessRuleSchema } from './models/lateness-rule.schema';
+import { OvertimeRuleSchema } from './models/overtime-rule.schema';
+import { ScheduleRuleSchema } from './models/schedule-rule.schema';
+import { ShiftAssignmentSchema } from './models/shift-assignment.schema';
+import {
+  PunchPolicy,
+  HolidayType,
+  ShiftAssignmentStatus,
+} from './models/enums';
 
 export async function runTimeManagementSeeder(
   connection: mongoose.Connection,
@@ -42,13 +42,16 @@ export async function runTimeManagementSeeder(
   ];
 
   for (const type of shiftTypeSeed) {
-    let shiftType = await ShiftTypeModel.findOne({ code: type.code });
+    let shiftType = await ShiftTypeModel.findOne({ name: type.name });
     if (!shiftType) {
       shiftType = await ShiftTypeModel.create({
         code: type.code,
         name: type.name,
         active: true,
       });
+      console.log(`Created shift type: ${type.name}`);
+    } else {
+      console.log(`Shift type already exists: ${type.name}`);
     }
     shiftTypes[type.code] = shiftType;
   }
@@ -56,7 +59,6 @@ export async function runTimeManagementSeeder(
   /* ===================== SHIFTS (TEMPLATES) ===================== */
   console.log('--- Seeding Shifts (Templates) ---');
 
-  
   const shiftTemplateSeed = [
     {
       name: 'Fixed Core Hours (9 to 5)',
@@ -115,19 +117,26 @@ export async function runTimeManagementSeeder(
     },
   ];
 
+  const createdShifts: Record<string, any> = {};
+
   for (const shiftTemplate of shiftTemplateSeed) {
+    // Only check by name to avoid issues with shiftType ID changes
     let existingShift = await ShiftModel.findOne({
       name: shiftTemplate.name,
-      shiftType: shiftTemplate.shiftType,
     });
     if (!existingShift) {
-      await ShiftModel.create(shiftTemplate);
+      existingShift = await ShiftModel.create(shiftTemplate);
+      console.log(`Created shift: ${shiftTemplate.name}`);
+    } else {
+      console.log(`Shift already exists: ${shiftTemplate.name}`);
     }
+    createdShifts[shiftTemplate.name] = existingShift;
   }
 
   console.log('--- Shifts seeded ---');
 
   /* ===================== HOLIDAYS ===================== */
+  console.log('--- Seeding Holidays ---');
   const holidaySeed = {
     type: HolidayType.NATIONAL,
     name: 'New Year',
@@ -143,6 +152,7 @@ export async function runTimeManagementSeeder(
   }
 
   /* ===================== LATENESS RULE ===================== */
+  console.log('--- Seeding Lateness Rules ---');
   const latenessRuleSeed = {
     name: 'Standard Lateness',
     gracePeriodMinutes: 15,
@@ -157,6 +167,7 @@ export async function runTimeManagementSeeder(
   }
 
   /* ===================== OVERTIME RULE ===================== */
+  console.log('--- Seeding Overtime Rules ---');
   const overtimeRuleSeed = {
     name: 'Standard Overtime',
     active: true,
@@ -170,6 +181,7 @@ export async function runTimeManagementSeeder(
   }
 
   /* ===================== SCHEDULE RULE ===================== */
+  console.log('--- Seeding Schedule Rules ---');
   const scheduleRuleSeed = {
     name: 'Standard Week',
     pattern: 'Mon-Fri',
@@ -182,5 +194,5 @@ export async function runTimeManagementSeeder(
     await ScheduleRuleModel.create(scheduleRuleSeed);
   }
 
-  console.log('--- Time Management Seeding Completed ---');
+
 }
