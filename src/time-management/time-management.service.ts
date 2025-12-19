@@ -153,19 +153,19 @@ function shiftTimeToDate(punchDate: Date, timeStr: string): Date {
 function isInGraceIn(punch: Punch, shiftStart: Date, snap: number): boolean {
     const punchTime = punch.time.getTime();
     const startTime = shiftStart.getTime();
-    // Snap if within 30 mins before or 'snap' mins after
+    // Snap if within 'snap' mins before or 'snap' mins after
     return punch.type === PunchType.IN &&
-        punchTime >= startTime - 30 * 60_000 &&
+        punchTime >= startTime - snap * 60_000 &&
         punchTime <= startTime + snap * 60_000;
 }
 
 function isInGraceOut(punch: Punch, shiftEnd: Date, snapOut: number): boolean {
     const punchTime = punch.time.getTime();
     const endTime = shiftEnd.getTime();
-    // Snap if within 'snapOut' mins before or 30 mins after
+    // Snap if within 'snapOut' mins before or 'snapOut' mins after
     return punch.type === PunchType.OUT &&
         punchTime >= endTime - snapOut * 60_000 &&
-        punchTime <= endTime + 30 * 60_000;
+        punchTime <= endTime + snapOut * 60_000;
 }
 
 
@@ -1486,7 +1486,7 @@ export class TimeManagementService {
 
             // If punch is before the acceptable window (too early)
             if (inTime < inWindowStart) {
-                return { shouldCreate: true, type: TimeExceptionType.MANUAL_ADJUSTMENT, reason: 'Clocked in too early (more than 30 min before shift)' };
+                return { shouldCreate: true, type: TimeExceptionType.MANUAL_ADJUSTMENT, reason: `Clocked in too early (more than ${graceInMinutes} min before shift)` };
             }
         }
 
