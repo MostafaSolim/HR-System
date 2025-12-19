@@ -43,7 +43,12 @@ export default function AttendanceRecordList({ attendancerecords, employees, onD
           </p>
 
           <p className={s.description}>
-            Finalised For Payroll? {attendancerecord.finalisedForPayroll ? "Yes" : "No"}
+            Payroll Sync:{" "}
+            {attendancerecord.finalisedForPayroll ? (
+              <span style={{ color: '#22c55e', fontWeight: 'bold' }}>✓ Synced</span>
+            ) : (
+              <span style={{ color: '#eab308', fontWeight: 'bold' }}>⚠ Pending Sync</span>
+            )}
           </p>
 
           <div className={s.description}>
