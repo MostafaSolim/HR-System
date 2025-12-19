@@ -1,24 +1,28 @@
 import { LatenessRule } from "../types";
 import s from "../page.module.css";
+import { updateLatenessRule } from "../api/index";
 
 interface LatenessRuleListProps {
   latenessrules: LatenessRule[];
   onDelete: (id: string) => void;
+  onToggleStatus?: (id: string) => void;
 }
 
-export default function LatenessRuleList({ latenessrules, onDelete }: LatenessRuleListProps) {
-  if (!latenessrules.length) return <p>No latenessrules found</p>;
+export default function LatenessRuleList({ 
+  latenessrules, 
+  onDelete, 
+  onToggleStatus 
+}: LatenessRuleListProps) {
+  if (!latenessrules.length) return <p>No lateness rules found</p>;
 
-  /*
-  export interface LatenessRule {
-  id: string;
-  name: string;
-  description?: string;
-  gracePeriodMinutes: number;
-  deductionForEachMinute: number;
-  active: boolean;
-  }
-  */
+  const handleToggleClick = async (id: string, currentActive: boolean) => {
+    try {
+      await updateLatenessRule(id, { active: !currentActive });
+      if(onToggleStatus)onToggleStatus(id);
+    } catch (err) {
+      console.error("Failed to toggle status:", err);
+    }
+  };
 
   return (
     <div className={s.cardcontainer}>
@@ -43,6 +47,13 @@ export default function LatenessRuleList({ latenessrules, onDelete }: LatenessRu
           <p className={s.description}>
             Active? {rule.active ? "Yes" : "No"}
           </p>
+
+          <button
+            className={`${s.button} ${rule.active ? s.deactivateBtn : s.activateBtn}`}
+            onClick={() => handleToggleClick(rule.id, rule.active)}
+          >
+            {rule.active ? "Deactivate" : "Activate"}
+          </button>
 
           <button
             className={s.button}

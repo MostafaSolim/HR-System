@@ -1,8 +1,12 @@
 import { AttendanceRecord } from "../types";
 import s from "../page.module.css";
+import { getEmployeeName } from "./utils";
+import { EmployeeProfile } from "../../hr/api/hrApi";
+import Link from "next/link";
 
 interface AttendanceRecordListProps {
   attendancerecords: AttendanceRecord[];
+  employees: EmployeeProfile[];
   onDelete: (id: string) => void;
 }
 
@@ -17,14 +21,15 @@ export interface AttendanceRecord {
   finalisedForPayroll: boolean;
 }
 */
-export default function AttendanceRecordList({ attendancerecords, onDelete }: AttendanceRecordListProps) {
-  if (!attendancerecords.length) return <p>No attendancerecords found</p>;
+export default function AttendanceRecordList({ attendancerecords, employees, onDelete }: AttendanceRecordListProps) {
+  if (!attendancerecords.length) return <p>No attendance records yet</p>;
 
   return (
-    <div className={s.attendancerecordContainer}>
+    <div className={s.cardContainer}>
       {attendancerecords.map((attendancerecord) => (
         <div key={attendancerecord.id} className={s.Card}>
-          {/*Balabizo*/}
+          <p className={s.description}>Employee: {getEmployeeName(employees, attendancerecord.employeeId)}</p>
+
           <p className={s.description}>
             Employee ID: {attendancerecord.employeeId}
           </p>
@@ -34,7 +39,7 @@ export default function AttendanceRecordList({ attendancerecords, onDelete }: At
           </p>
 
           <p className={s.description}>
-            Missed Punch? {attendancerecord.hasMissedPunch ? "Yes" : "No"}
+            Status: {attendancerecord.hasMissedPunch ? "Shift Incomplete (Awaiting Out Punch)" : "Complete"}
           </p>
 
           <p className={s.description}>
@@ -46,16 +51,21 @@ export default function AttendanceRecordList({ attendancerecords, onDelete }: At
             <ul>
               {attendancerecord.punches.map((p, i) => (
                 <li key={i}>
-                  {new Date(p.timestamp).toLocaleString()} - {p.type}
+                  {new Date(p.time).toLocaleString()} - {p.type}
                 </li>
               ))}
             </ul>
           </div>
 
 
-          <button className={s.button} onClick={() => onDelete(attendancerecord.id)}>
-            Delete
-          </button>
+          <div className={s.buttonGroup}>
+            <Link href={`/modules/time-management/attendance-record/edit?id=${attendancerecord.id}`}>
+              <button className={s.button}>Edit</button>
+            </Link>
+            <button className={`${s.button} ${s.danger}`} onClick={() => onDelete(attendancerecord.id)}>
+              Delete
+            </button>
+          </div>
         </div>
       ))}
     </div>
