@@ -1752,6 +1752,115 @@ export class TimeManagementService {
         return deleted;
     }
 
+    // US 14: Time Exception Approval Workflow
+    // As a Line Manager/HR Admin, I want to review, approve, or reject attendance-related requests
+
+    async approveTimeException(id: string): Promise<TimeExceptionDocument> {
+        return this.updateTimeException(id, { status: TimeExceptionStatus.APPROVED });
+    }
+
+    async rejectTimeException(id: string, reason?: string): Promise<TimeExceptionDocument> {
+        const updateData: any = { status: TimeExceptionStatus.REJECTED };
+        if (reason) {
+            updateData.reason = reason;
+        }
+        return this.updateTimeException(id, updateData);
+    }
+
+    // US 12: Repeated Lateness Handling
+    // As an HR Admin/Manager, I want the system to flag repeated lateness for disciplinary tracking
+
+    async getEmployeeLatenessHistory(employeeId: string): Promise<{
+        lateCount: number;
+        isRepeatedOffender: boolean;
+        lateDates: Date[];
+        threshold: number;
+    }> {
+        if (!mongoose.Types.ObjectId.isValid(employeeId)) {
+            throw new NotFoundException('Employee with id ${employeeId} not found');
+        }
+
+        // Get time exceptions of type LATE for this employee in the last 30 days
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        const lateExceptions = await this.timeExceptionModel.find({
+            employeeId: new Types.ObjectId(employeeId),
+            type: TimeExceptionType.LATE,
+        }).populate('attendanceRecordId').exec();
+
+        // Extract dates from late exceptions
+        const lateDates: Date[] = [];
+        for (const exception of lateExceptions) {
+            const record = exception.attendanceRecordId as any;
+            if (record && record.punches && record.punches.length > 0) {
+                const punchDate = new Date(record.punches[0].time);
+                if (punchDate >= thirtyDaysAgo) {
+                    lateDates.push(punchDate);
+                }
+            }
+        }
+
+        const threshold = 3; // Flag as repeated offender if 3 or more late instances in 30 days
+        const lateCount = lateDates.length;
+        const isRepeatedOffender = lateCount >= threshold;
+
+        return {
+            lateCount,
+            isRepeatedOffender,
+            lateDates,
+            threshold,
+        };
+    }
+
+    // Get all employees with repeated lateness for disciplinary tracking
+    async getRepeatedLatenessReport(): Promise<Array<{
+        employeeId: string;
+        lateCount: number;
+        lateDates: Date[];
+    }>> {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        // Aggregate late exceptions by employee
+        const lateExceptions = await this.timeExceptionModel.aggregate([
+            {
+                $match: {
+                    type: TimeExceptionType.LATE,
+                }
+            },
+            {
+                $group: {
+                    _id: '$employeeId',
+                    count: { $sum: 1 },
+                    exceptions: { $push: '$attendanceRecordId' }
+                }
+            },
+            {
+                $match: {
+                    count: { $gte: 3 } // Only employees with 3+ late instances
+                }
+            }
+        ]);
+
+        return lateExceptions.map(item => ({
+            employeeId: item._id.toString(),
+            lateCount: item.count,
+            lateDates: [], // Would need additional lookup to get actual dates
+        }));
+    }
+
+    // US 6, US 13: Attendance Correction Approval
+    // As a Line Manager, I want to review and approve/reject correction requests
+
+    async approveCorrectionRequest(id: string): Promise<AttendanceCorrectionRequestDocument> {
+        return this.updateAttendanceCorrection(id, { status: CorrectionRequestStatus.APPROVED });
+    }
+
+    async rejectCorrectionRequest(id: string): Promise<AttendanceCorrectionRequestDocument> {
+        return this.updateAttendanceCorrection(id, { status: CorrectionRequestStatus.REJECTED });
+    }
+
     //
     //
     //

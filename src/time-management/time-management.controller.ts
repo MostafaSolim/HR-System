@@ -528,6 +528,26 @@ export class TimeManagementController {
         return await this.timeManagementService.deleteTimeException(id);
     }
 
+    // US 14: Time Exception Approval Workflow
+    // As a Line Manager/HR Admin, I want to review, approve, or reject attendance-related requests
+
+    @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
+    @Post('timeException/:id/approve')
+    async approveTimeException(@Param('id') id: string): Promise<TimeExceptionDocument> {
+        return await this.timeManagementService.approveTimeException(id);
+    }
+
+    @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
+    @Post('timeException/:id/reject')
+    async rejectTimeException(
+        @Param('id') id: string,
+        @Body('reason') reason?: string
+    ): Promise<TimeExceptionDocument> {
+        return await this.timeManagementService.rejectTimeException(id, reason);
+    }
+
     //
     //
     //
@@ -576,6 +596,41 @@ export class TimeManagementController {
     getPending() {
         return this.timeManagementService.getPendingCorrectionsForManager();
     }
+
+    // US 6, US 13: Attendance Correction Approval
+    // As a Line Manager, I want to review and approve/reject correction requests
+
+    @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
+    @Post('attendanceCorrections/approve/:id')
+    async approveCorrectionRequest(@Param('id') id: string): Promise<AttendanceCorrectionRequestDocument> {
+        return await this.timeManagementService.approveCorrectionRequest(id);
+    }
+
+    @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
+    @Post('attendanceCorrections/reject/:id')
+    async rejectCorrectionRequest(@Param('id') id: string): Promise<AttendanceCorrectionRequestDocument> {
+        return await this.timeManagementService.rejectCorrectionRequest(id);
+    }
+
+    // US 12: Repeated Lateness Handling
+    // As an HR Admin/Manager, I want the system to flag repeated lateness for disciplinary tracking
+
+    @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
+    @Get('employees/:employeeId/lateness-history')
+    async getEmployeeLatenessHistory(@Param('employeeId') employeeId: string) {
+        return await this.timeManagementService.getEmployeeLatenessHistory(employeeId);
+    }
+
+    @Public()
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
+    @Get('reports/repeated-lateness')
+    async getRepeatedLatenessReport() {
+        return await this.timeManagementService.getRepeatedLatenessReport();
+    }
+
     //
     //
     //
