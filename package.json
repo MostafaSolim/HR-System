@@ -19,6 +19,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed:users": "ts-node -r tsconfig-paths/register src/seeds/seed-users.ts",
+    "seed": "ts-node -r tsconfig-paths/register src/seeds/seed.ts",
     "prepare": "husky"
   },
   "dependencies": {
@@ -44,10 +45,12 @@
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "@nestjs/cli": "^11.0.0",
+    "@nestjs/schedule": "^6.1.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.0",
     "@types/bcrypt": "^5.0.2",
     "@types/cookie-parser": "^1.4.10",
+    "@types/cron": "^2.0.1",
     "@types/express": "^5.0.0",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.2",

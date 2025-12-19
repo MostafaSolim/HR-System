@@ -4,6 +4,7 @@
     NotFoundException,
     BadRequestException,
     ConflictException,
+    OnModuleInit,
   } from '@nestjs/common';
   import { InjectModel } from '@nestjs/mongoose';
   import { Model, Types } from 'mongoose';
@@ -60,7 +61,7 @@
   import { NotificationLog } from '../time-management/models/notification-log.schema';
 
   @Injectable()
-  export class OrganizationStructureService {
+  export class OrganizationStructureService implements OnModuleInit {
     constructor(
       @InjectModel(Department.name)
       private departmentModel: Model<DepartmentDocument>,
@@ -206,6 +207,10 @@
       return savedDepartment;
     }
 
+    async onModuleInit(): Promise<void> {
+      await this.ensureHrDepartmentExists();
+    }
+
     async findAllDepartments(queryDto: QueryDepartmentDto): Promise<{
       data: Department[];
       total: number;
@@ -213,6 +218,9 @@
       limit: number;
       totalPages: number;
     }> {
+    // Ensure a default HR department exists and is active before listing
+    await this.ensureHrDepartmentExists();
+
       const {
         page = 1,
         limit = 10,
@@ -258,6 +266,20 @@
         this.departmentModel.countDocuments(filter),
       ]);
 
+      // Always show HR department first, even if not in this page
+      const hrDept = await this.departmentModel
+        .findOne({ code: 'HR' })
+        .populate('headPositionId', 'code title')
+        .exec();
+      const hrIndex = hrDept ? data.findIndex((d) => d._id.toString() === hrDept._id.toString()) : -1;
+      if (hrDept && hrIndex > 0) {
+        const [existingHr] = data.splice(hrIndex, 1);
+        data.unshift(existingHr);
+      } else if (hrDept && hrIndex === -1) {
+        // If HR not in current page, prepend it
+        data.unshift(hrDept);
+      }
+
       return {
         data,
         total,
@@ -284,6 +306,41 @@
       return department;
     }
 
+  /**
+   * Ensure a default HR department exists (code: HR). Reactivate if found inactive.
+   * Does not change schemas; uses upsert.
+   */
+  private async ensureHrDepartmentExists(): Promise<void> {
+    try {
+      const result = await this.departmentModel.findOneAndUpdate(
+        { code: 'HR' },
+        {
+          $setOnInsert: {
+            code: 'HR',
+            name: 'Human Resources',
+            description: 'Default HR department',
+            isActive: true,
+          },
+          $set: {
+            isActive: true,
+          },
+        },
+        { upsert: true, new: true },
+      );
+      console.log('[OrganizationStructure] HR department ensured:', result?._id, 'isActive:', result?.isActive);
+    } catch (error) {
+      console.error('[OrganizationStructure] Error ensuring HR department:', error);
+      // Don't throw - allow app to continue even if HR department creation fails
+    }
+  }
+
+  // Ensure Department model is registered for hooks that call mongoose.model(Department)
+  private ensureDepartmentModelRegistered(): void {
+    if (!mongoose.models[Department.name]) {
+      mongoose.model(Department.name, DepartmentSchema);
+    }
+  }
+
     async findDepartmentByCode(code: string): Promise<Department> {
       const department = await this.departmentModel
         .findOne({ code: code })
@@ -303,6 +360,13 @@
       userId: string,
     ): Promise<Department> {
       const department = await this.findDepartmentById(id);
+
+      // Prevent changing HR department code
+      if (department.code === 'HR' && updateDepartmentDto.code && updateDepartmentDto.code !== 'HR') {
+        throw new BadRequestException(
+          'Cannot change the code of HR department. HR department code must remain "HR".',
+        );
+      }
 
       if (
         updateDepartmentDto.code &&
@@ -378,6 +442,13 @@
 
     async removeDepartment(id: string, userId: string): Promise<Department> {
       const department = await this.findDepartmentById(id);
+
+      // Prevent deleting HR department - it's a required system department
+      if (department.code === 'HR') {
+        throw new BadRequestException(
+          'Cannot delete the HR department. HR department is a required system department.',
+        );
+      }
 
       // Deactivate all positions in this department first
       // Since positions are department-specific, they should be deactivated when department is deleted
@@ -627,6 +698,24 @@
         return savedPosition;
       }
 
+      // Ensure HR department is active if creating position in HR department
+      // and allow a graceful reactivation of HR without touching schemas.
+      const deptDoc = await this.departmentModel.findById(createPositionDto.departmentId).exec();
+      if (!deptDoc) {
+        throw new NotFoundException(
+          `Department with ID '${createPositionDto.departmentId}' not found`,
+        );
+      }
+      if (deptDoc.code === 'HR' && !deptDoc.isActive) {
+        // Reactivate HR department silently
+        await this.departmentModel.updateOne(
+          { _id: deptDoc._id },
+          { $set: { isActive: true } },
+        );
+        deptDoc.isActive = true;
+      }
+
+      // Validate (will still block non-HR inactive departments)
       const department = await this.validateDepartmentExists(createPositionDto.departmentId);
 
       if (createPositionDto.reportsToPositionId) {
@@ -1009,10 +1098,18 @@
         isActive: position.isActive,
       };
 
-      const positionDoc = position as PositionDocument;
-      positionDoc.isActive = false;
+      // Use updateOne directly on collection to bypass pre-save hook
+      // The hook tries to access Department model which can cause issues
+      await this.positionModel.collection.updateOne(
+        { _id: new Types.ObjectId(id) },
+        { $set: { isActive: false } }
+      );
 
-      const savedPosition = await positionDoc.save();
+      // Fetch the updated position
+      const savedPosition = await this.positionModel.findById(id).exec();
+      if (!savedPosition) {
+        throw new NotFoundException('Position not found after update');
+      }
 
       // Log the change
       await this.logChange(
@@ -1879,11 +1976,18 @@
         }
         departments = [department];
       } else {
-        departments = await this.departmentModel
+        const allDepartments = await this.departmentModel
           .find({ isActive: true })
           .populate('headPositionId')
           .sort({ name: 1 })
           .exec();
+        
+        // Sort so HR department (code 'HR') comes first
+        departments = allDepartments.sort((a, b) => {
+          if (a.code === 'HR') return -1;
+          if (b.code === 'HR') return 1;
+          return a.name.localeCompare(b.name);
+        });
       }
 
       const orgChart = await Promise.all(
@@ -1930,11 +2034,18 @@
     }
 
     async getSimplifiedOrgChart(): Promise<any> {
-      const departments = await this.departmentModel
+      const allDepartments = await this.departmentModel
         .find({ isActive: true })
         .populate('headPositionId')
         .sort({ name: 1 })
         .exec();
+      
+      // Sort so HR department (code 'HR') comes first
+      const departments = allDepartments.sort((a, b) => {
+        if (a.code === 'HR') return -1;
+        if (b.code === 'HR') return 1;
+        return a.name.localeCompare(b.name);
+      });
 
       const simplified = await Promise.all(
         departments.map(async (dept) => {
@@ -2151,9 +2262,10 @@
       const rolesToAdd: SystemRole[] = [];
       const rolesToRemove: SystemRole[] = [];
 
-      // Check if employee is a department head
+      // Check if employee is a department head (check once and reuse)
+      let isDepartmentHead = false;
       if (employee.primaryPositionId) {
-        const isDepartmentHead = await this.isPositionDepartmentHead(
+        isDepartmentHead = await this.isPositionDepartmentHead(
           employee.primaryPositionId.toString(),
         );
         if (isDepartmentHead) {
@@ -2174,14 +2286,20 @@
       }
 
       // Check if employee is assigned to a department (has primaryDepartmentId or primaryPositionId)
-      // DEPARTMENT_EMPLOYEE role should be kept if they have ANY department/position assignment
-      // This role is NOT mutually exclusive with DEPARTMENT_HEAD - someone can be both
-      // (e.g., head in one department, employee in another, or just associated with departments)
+      // DEPARTMENT_EMPLOYEE role should be assigned if they have a department/position assignment
+      // BUT: If they're a department head, they should NOT have DEPARTMENT_EMPLOYEE (redundant)
       if (employee.primaryDepartmentId || employee.primaryPositionId) {
-        if (!systemRole.roles.includes(SystemRole.DEPARTMENT_EMPLOYEE)) {
-          rolesToAdd.push(SystemRole.DEPARTMENT_EMPLOYEE);
+        // Only add DEPARTMENT_EMPLOYEE if they're NOT a department head
+        if (!isDepartmentHead) {
+          if (!systemRole.roles.includes(SystemRole.DEPARTMENT_EMPLOYEE)) {
+            rolesToAdd.push(SystemRole.DEPARTMENT_EMPLOYEE);
+          }
+        } else {
+          // If they're a department head, remove DEPARTMENT_EMPLOYEE if it exists (redundant)
+          if (systemRole.roles.includes(SystemRole.DEPARTMENT_EMPLOYEE)) {
+            rolesToRemove.push(SystemRole.DEPARTMENT_EMPLOYEE);
+          }
         }
-        // Don't remove DEPARTMENT_EMPLOYEE even if they become a head - they're still an employee
       } else {
         // Only remove DEPARTMENT_EMPLOYEE if they have NO department or position assignment
         if (systemRole.roles.includes(SystemRole.DEPARTMENT_EMPLOYEE)) {

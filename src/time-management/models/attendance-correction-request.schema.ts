@@ -7,7 +7,7 @@ import { CorrectionRequestStatus } from '../enums/index';
 export type AttendanceCorrectionRequestDocument =
   HydratedDocument<AttendanceCorrectionRequest>;
 
-@Schema()
+@Schema({ timestamps: true })
 export class AttendanceCorrectionRequest {
   @Prop({ type: Types.ObjectId, ref: 'EmployeeProfile', required: true })
   employeeId: Types.ObjectId;
@@ -18,7 +18,7 @@ export class AttendanceCorrectionRequest {
   @Prop()
   reason?: string;
 
-  @Prop({type: String, enum: CorrectionRequestStatus,default: CorrectionRequestStatus.SUBMITTED,})
+  @Prop({ type: String, enum: CorrectionRequestStatus, default: CorrectionRequestStatus.SUBMITTED })
   status: CorrectionRequestStatus;
 }
 

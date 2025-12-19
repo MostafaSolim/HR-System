@@ -11,8 +11,6 @@ export async function runEmployeeSeeder(
   const EmployeeSystemRoleModel = connection.model('EmployeeSystemRole', EmployeeSystemRoleSchema);
   
   console.log('--- Seeding Employee Profiles ---');
-  EmployeeProfileModel.deleteMany({});
-  EmployeeSystemRoleModel.deleteMany({});
 
   const saltRounds = 10;
   const defaultPassword = await bcrypt.hash('123456', saltRounds);

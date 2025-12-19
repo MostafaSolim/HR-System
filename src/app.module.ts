@@ -17,8 +17,7 @@ import { PayrollExecutionModule } from './payroll-execution/payroll-execution.mo
 @Module({
   imports: [
     MongooseModule.forRoot(
-      process.env.MONGODB_URI ||
-        'mongodb+srv://emad_admin:VTleW62xq1Dpywdx@payroll-cluster-system.n3cu4rw.mongodb.net/',
+      process.env.MONGODB_URI,
     ),
     AuthModule, // Auth module must be imported first for guards and JWT
     TimeManagementModule,
@@ -34,4 +33,4 @@ import { PayrollExecutionModule } from './payroll-execution/payroll-execution.mo
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }

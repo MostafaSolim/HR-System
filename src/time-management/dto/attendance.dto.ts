@@ -45,7 +45,7 @@ export class UpdatePunchDto {
 export class CreateAttendanceRecordDto {
   @ApiProperty()
   @IsMongoId()
-  employeeId: Types.ObjectId;
+  employeeId: string;
 
   @ApiProperty({ example: "IN" })
   @IsArray()
@@ -65,7 +65,7 @@ export class CreateAttendanceRecordDto {
 
   @IsOptional()
   totalWorkMinutes?: number;
-  
+
   @IsOptional()
   @IsBoolean()
   hasMissedPunch?: boolean;
@@ -94,7 +94,7 @@ export class UpdateAttendanceRecordDto {
 }
 
 export class CreateHolidayDTO {
-  @ApiProperty({example: 'ORGANIZATIONAL'})
+  @ApiProperty({ example: 'ORGANIZATIONAL' })
   @IsEnum(HolidayType)
   type: HolidayType;
 
@@ -119,7 +119,7 @@ export class CreateHolidayDTO {
 }
 
 export class UpdateHolidayDTO {
-  @ApiProperty({ example: 'ORGANIZATIONAL'})
+  @ApiProperty({ example: 'ORGANIZATIONAL' })
   @IsEnum(HolidayType)
   type: HolidayType;
 
@@ -209,7 +209,7 @@ export class UpdateTimeExceptionDto {
   @IsMongoId()
   @IsOptional()
   EmployeeId?: Types.ObjectId;
-  
+
   @IsEnum(TimeExceptionType)
   @IsOptional()
   type?: TimeExceptionType;
@@ -300,31 +300,31 @@ export class AttendanceCorrectionReviewDto {
 
 
 export class CreateAttendanceCorrectionRequestDto {
-    @IsNotEmpty()
-    employeeId: Types.ObjectId;
+  @IsNotEmpty()
+  employeeId: Types.ObjectId;
 
-    @IsNotEmpty()
-    attendanceRecord: Types.ObjectId;
+  @IsNotEmpty()
+  attendanceRecord: Types.ObjectId;
 
-    @IsOptional()
-    reason?: string;
+  @IsOptional()
+  reason?: string;
 }
 
 export class UpdateAttendanceCorrectionRequestDto {
-    @IsOptional()
-    reason?: string;
+  @IsOptional()
+  reason?: string;
 
-    @IsOptional()
-    @IsEnum(CorrectionRequestStatus)
-    status?: CorrectionRequestStatus;
+  @IsOptional()
+  @IsEnum(CorrectionRequestStatus)
+  status?: CorrectionRequestStatus;
 }
 
 export class AttendanceCorrectionRequestDto {
-    employeeId: Types.ObjectId;
-    attendanceRecord: Types.ObjectId;
-    reason?: string;
-    status: CorrectionRequestStatus;
-    _id: Types.ObjectId;
-    createdAt?: Date;
-    updatedAt?: Date;
+  employeeId: Types.ObjectId;
+  attendanceRecord: Types.ObjectId;
+  reason?: string;
+  status: CorrectionRequestStatus;
+  _id: Types.ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
