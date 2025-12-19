@@ -22,10 +22,13 @@
     "react-dom": "^18.3.0",
     "xlsx": "^0.18.5",
     "zod": "^4.1.13"
+<<<<<<< HEAD
     "axios": "^1.7.0",
     "next": "^14.2.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0"
+=======
+>>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
@@ -33,7 +36,6 @@
     "@types/react-dom": "^18.3.0",
     "eslint": "^8.57.0",
     "eslint-config-next": "^14.2.0",
-    "eslint-config-next": "^16.0.10",
     "typescript": "^5.4.0"
   }
 }
