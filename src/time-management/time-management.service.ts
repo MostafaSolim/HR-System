@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, forwardRef, Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
@@ -15,11 +15,10 @@ import { CorrectionRequestStatus, PunchType, ShiftAssignmentStatus, TimeExceptio
 import { CreateNotificationLogDto, CreateOvertimeRuleDto, UpdateNotificationLogDto, UpdateOvertimeRuleDto } from './dto/rules.dto';
 import { AttendanceRecord, AttendanceRecordDocument, Punch } from "./models/attendance-record.schema";
 import { TimeException, TimeExceptionDocument } from './models/time-exception.schema';
-import { AssignmentStatus } from '../organization-structure/enums/organization-structure.enums';
 import { LatenessRule, LatenessRuleDocument } from './models/lateness-rule.schema';
 import { AttendanceCorrectionRequest, AttendanceCorrectionRequestDocument } from './models/attendance-correction-request.schema';
 import { NotificationLog, NotificationLogDocument } from './models/notification-log.schema';
-import { EmployeeProfileService } from '@/employee-profile/employee-profile.service';
+import { PayrollConfigurationService } from '../payroll-configuration/payroll-configuration.service';
 
 import { runTimeManagementSeeder } from './seed';
 import { EmployeeSystemRole, EmployeeSystemRoleDocument } from '../employee-profile/models/employee-system-role.schema';
@@ -184,6 +183,8 @@ export class TimeManagementService {
         @InjectModel(AttendanceCorrectionRequest.name) private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
         @InjectModel(NotificationLog.name) private readonly notificationModel: Model<NotificationLogDocument>,
         @InjectModel(EmployeeSystemRole.name) private readonly employeeSystemRoleModel: Model<EmployeeSystemRoleDocument>,
+        @Inject(forwardRef(() => PayrollConfigurationService))
+        private readonly payrollConfigService: PayrollConfigurationService,
     ) { }
 
     async applyHRRulesToPunches(punches: PunchDto[], shift: Shift): Promise<Punch[]> {
@@ -1243,27 +1244,8 @@ export class TimeManagementService {
 
             const savedRecord = await record.save();
 
-            // Determine if we should create a time exception using intelligent logic
-            const exceptionCheck = await this.shouldCreateTimeException(
-                new Types.ObjectId(data.employeeId),
-                normalizedPunches,
-                attendanceDate
-            );
-
-            if (exceptionCheck.shouldCreate) {
-                console.log(`Creating time exception: ${exceptionCheck.type} - ${exceptionCheck.reason}`);
-
-                await this.timeExceptionModel.create({
-                    employeeId: savedRecord.employeeId,
-                    attendanceRecordId: savedRecord._id,
-                    type: exceptionCheck.type,
-                    assignedTo: savedRecord.employeeId,
-                    status: TimeExceptionStatus.OPEN,
-                    reason: exceptionCheck.reason || 'Time exception detected',
-                });
-            } else {
-                console.log(`No time exception created: ${exceptionCheck.reason}`);
-            }
+            // Re-evaluate exceptions centrally using syncExceptions
+            await this.syncExceptions(savedRecord._id);
 
             return savedRecord;
         } catch (error) {
@@ -1284,7 +1266,77 @@ export class TimeManagementService {
         if (!updated)
             throw new NotFoundException(`attendance record with id ${id} not found`);
 
+        // Synchronize exceptions after manual update
+        await this.syncExceptions(updated._id);
+
         return updated;
+    }
+
+    /**
+     * Synchronizes time exceptions for an attendance record.
+     * Re-evaluates shouldCreateTimeException and cleans up obsolete OPEN exceptions.
+     */
+    private async syncExceptions(attendanceRecordId: Types.ObjectId | string): Promise<void> {
+        const recordId = typeof attendanceRecordId === 'string' ? new Types.ObjectId(attendanceRecordId) : attendanceRecordId;
+        const record = await this.attendanceRecordModel.findById(recordId);
+        if (!record) return;
+
+        // Use the first punch date as reference, or today if empty
+        const referenceDate = record.punches[0]?.time || new Date();
+        const dateOnly = new Date(referenceDate);
+        dateOnly.setHours(0, 0, 0, 0);
+
+        // Re-evaluate if an exception SHOULD exist
+        const check = await this.shouldCreateTimeException(
+            record.employeeId,
+            record.punches,
+            dateOnly
+        );
+
+        // Find existing OPEN exceptions for this record
+        const existingExceptions = await this.timeExceptionModel.find({
+            attendanceRecordId: recordId,
+            status: TimeExceptionStatus.OPEN
+        });
+
+        if (!check.shouldCreate) {
+            // Delete all OPEN exceptions if none are needed anymore
+            if (existingExceptions.length > 0) {
+                console.log(`[SyncExceptions] Deleting ${existingExceptions.length} obsolete exceptions for record ${recordId}`);
+                await this.timeExceptionModel.deleteMany({
+                    _id: { $in: existingExceptions.map(e => e._id) }
+                });
+            }
+        } else {
+            // An exception IS needed. Check if the current one matches the needed type.
+            const hasCorrectException = existingExceptions.some(e => e.type === check.type);
+
+            if (!hasCorrectException) {
+                // Remove old type exceptions that are now invalid
+                if (existingExceptions.length > 0) {
+                    await this.timeExceptionModel.deleteMany({
+                        _id: { $in: existingExceptions.map(e => e._id) }
+                    });
+                }
+
+                // Create the new correct exception
+                console.log(`[SyncExceptions] Creating new exception ${check.type} for record ${recordId}`);
+                await this.timeExceptionModel.create({
+                    employeeId: record.employeeId,
+                    attendanceRecordId: record._id,
+                    type: check.type,
+                    assignedTo: record.employeeId,
+                    status: TimeExceptionStatus.OPEN,
+                    reason: check.reason || 'Automatically synchronized time exception',
+                });
+            } else {
+                // Update reason if it changed
+                await this.timeExceptionModel.updateMany(
+                    { _id: { $in: existingExceptions.map(e => e._id) }, type: check.type },
+                    { $set: { reason: check.reason } }
+                );
+            }
+        }
     }
 
     async deleteAttendance(id: string): Promise<AttendanceRecordDocument> {
@@ -1754,9 +1806,36 @@ export class TimeManagementService {
     //
     //
 
-    async escalatePendingRequests(): Promise<{ message: string }> {
-        // this is ay kalam
-        return { message: 'Escalation process initiated.' };
+    async autoEscalateRequests(): Promise<{ escalatedCount: number }> {
+        let escalatedCount = 0;
+        const now = new Date();
+        const agingThreshold = new Date();
+        agingThreshold.setDate(now.getDate() - 3);
+
+        const companySettings = await this.payrollConfigService.getActiveCompanySettings();
+        let isNearCutoff = false;
+        if (companySettings && companySettings.payDate) {
+            const payDate = new Date(companySettings.payDate);
+            const cutoffStart = new Date(payDate);
+            cutoffStart.setDate(payDate.getDate() - 5);
+            if (now >= cutoffStart && now <= payDate) {
+                isNearCutoff = true;
+            }
+        }
+
+        const escalateStatus = async (model: any, statusField: string, pendingStatuses: any[]) => {
+            const filter: any = { [statusField]: { $in: pendingStatuses } };
+            if (!isNearCutoff) {
+                filter.createdAt = { $lte: agingThreshold };
+            }
+            const res = await model.updateMany(filter, { $set: { [statusField]: CorrectionRequestStatus.ESCALATED } });
+            return res.modifiedCount;
+        };
+
+        escalatedCount += await escalateStatus(this.attendanceCorrectionModel, 'status', [CorrectionRequestStatus.SUBMITTED]);
+        escalatedCount += await escalateStatus(this.timeExceptionModel, 'status', [TimeExceptionStatus.OPEN, TimeExceptionStatus.PENDING]);
+
+        return { escalatedCount };
     }
 
     //
@@ -1850,46 +1929,34 @@ export class TimeManagementService {
             const startOfMonth = new Date(year, month, 1);
             const endOfMonth = new Date(year, month + 1, 0);
 
-            // Get holidays for the month
             const holidays = await this.holidayModel.find({
-                startDate: {
-                    $gte: startOfMonth,
-                    $lte: endOfMonth,
-                },
+                startDate: { $gte: startOfMonth, $lte: endOfMonth },
                 active: true,
             });
 
-            // Build list of holiday dates (including multi-day holidays)
-            const holidayDates: string[] = [];
+            const holidayDates = new Set<string>();
             for (const holiday of holidays) {
                 const end = holiday.endDate || holiday.startDate;
-                let current = new Date(holiday.startDate);
+                const current = new Date(holiday.startDate);
                 while (current <= end) {
-                    holidayDates.push(current.toDateString());
+                    holidayDates.add(current.toDateString());
                     current.setDate(current.getDate() + 1);
                 }
             }
 
             let workDays = 0;
-
-            // Count weekdays that are not holidays
             for (let day = 1; day <= endOfMonth.getDate(); day++) {
                 const currentDate = new Date(year, month, day);
                 const dayOfWeek = currentDate.getDay();
-
-                // Skip weekends (Saturday = 6, Sunday = 0)
                 if (dayOfWeek === 0 || dayOfWeek === 6) continue;
-
-                // Skip holidays
-                if (holidayDates.includes(currentDate.toDateString())) continue;
-
+                if (holidayDates.has(currentDate.toDateString())) continue;
                 workDays++;
             }
 
-            return workDays || 22; // Default to 22 if calculation fails
+            return workDays || 22;
         } catch (error) {
-            console.error('Error calculating work days in month:', error);
-            return 22; // Default working days per month
+            console.error('Error calculating work days:', error);
+            return 22;
         }
     }
 
@@ -1905,16 +1972,25 @@ export class TimeManagementService {
                 finalisedForPayroll: true
             });
 
-            // Calculate overtime based on assumption of 8 hours (480 mins) standard workday
-            // or use specific Overtime Rules if linked.
-            // For now, simpler calculation: Total Work Minutes - (8 * 60) * days
-            // Better: Sum of max(0, dailyMinutes - 480)
+            if (attendanceRecords.length === 0) return 0;
+
+            const recordIds = attendanceRecords.map(r => r._id);
 
             let totalOvertimeMinutes = 0;
-            const STANDARD_WORK_MINUTES = 480; // 8 hours
+            const STANDARD_WORK_MINUTES = 480;
+
+            // Find approved overtime requests linked to these specifically fetched records
+            const approvedOvertimeRequests = await this.timeExceptionModel.find({
+                attendanceRecordId: { $in: recordIds },
+                type: TimeExceptionType.OVERTIME_REQUEST,
+                status: TimeExceptionStatus.APPROVED,
+            });
+
+            // Create a set of attendanceRecordIds that have approved OT
+            const approvedRecordIds = new Set(approvedOvertimeRequests.map(ot => ot.attendanceRecordId.toString()));
 
             for (const record of attendanceRecords) {
-                if (record.totalWorkMinutes > STANDARD_WORK_MINUTES) {
+                if (approvedRecordIds.has(record._id.toString()) && record.totalWorkMinutes > STANDARD_WORK_MINUTES) {
                     totalOvertimeMinutes += (record.totalWorkMinutes - STANDARD_WORK_MINUTES);
                 }
             }
@@ -1928,24 +2004,28 @@ export class TimeManagementService {
 
     async getEmployeeAbsenceDays(employeeId: string, periodDate: Date): Promise<number> {
         try {
-            // 1. Calculate Expected Work Days
             const expectedWorkDays = await this.getWorkDaysInMonth(periodDate);
-
-            // 2. Count Actual Attendance Days
             const startOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth(), 1);
             const endOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth() + 1, 0);
             endOfMonth.setHours(23, 59, 59, 999);
 
-            const presenceCount = await this.attendanceRecordModel.countDocuments({
+            const attendanceRecords = await this.attendanceRecordModel.find({
                 employeeId: new Types.ObjectId(employeeId),
-                'punches.time': { $gte: startOfMonth, $lte: endOfMonth },
-                totalWorkMinutes: { $gt: 0 } // Must have actually worked
+                'punches.time': { $gte: startOfMonth, $lte: endOfMonth }
             });
 
-            // 3. Difference is Absence
-            // Note: This matches "No Show". Paid leaves should be handled by Leaves module subtraction in Payroll.
-            // But if Payroll asks TimeManagement for "Absence", it usually means "Days they should have been here but weren't".
-            const absence = Math.max(0, expectedWorkDays - presenceCount);
+            const presenceCount = attendanceRecords.filter(r => r.totalWorkMinutes > 0).length;
+            const recordIds = attendanceRecords.map(r => r._id);
+
+            // BR-TM-18: Check for APPROVED exceptions (LATE, EARLY_LEAVE, SHORT_TIME)
+            // If approved, they don't count as "Absence" or "Deduction day"
+            const approvedExceptionsCount = await this.timeExceptionModel.countDocuments({
+                attendanceRecordId: { $in: recordIds },
+                type: { $in: [TimeExceptionType.LATE, TimeExceptionType.EARLY_LEAVE, TimeExceptionType.SHORT_TIME] },
+                status: TimeExceptionStatus.APPROVED,
+            });
+
+            const absence = Math.max(0, expectedWorkDays - presenceCount - approvedExceptionsCount);
             return absence;
         } catch (error) {
             console.error('Error calculating absence:', error);
@@ -1954,10 +2034,7 @@ export class TimeManagementService {
     }
 
     async getUnpaidLeaves(employeeId: string, periodDate: Date): Promise<number> {
-        // Time Management might not strictly track "Leave Requests" if they are in another module.
-        // But if we had them, we'd query here.
-        // Returning 0 as per strictly "Time Management" scope (unless we sync with Leaves).
-        // Since Plan said "Verify existing Pull methods", and this was not in the original list but in my plan, I add a stub.
+        // so...
         return 0;
     }
 
@@ -2050,25 +2127,8 @@ export class TimeManagementService {
         // Save the updated record
         const savedRecord = await record.save();
 
-        // Check and create time exception if necessary
-        const exceptionCheck = await this.shouldCreateTimeException(
-            record.employeeId,
-            record.punches,
-            referenceDate
-        );
-
-        if (exceptionCheck.shouldCreate) {
-            console.log(`Creating time exception for punch addition: ${exceptionCheck.type} - ${exceptionCheck.reason}`);
-
-            await this.timeExceptionModel.create({
-                employeeId: savedRecord.employeeId,
-                attendanceRecordId: savedRecord._id,
-                type: exceptionCheck.type,
-                assignedTo: savedRecord.employeeId,
-                status: TimeExceptionStatus.OPEN,
-                reason: exceptionCheck.reason || 'Time exception detected via punch addition',
-            });
-        }
+        // Re-evaluate exceptions centrally using syncExceptions
+        await this.syncExceptions(savedRecord._id);
 
         return savedRecord;
     }
@@ -2087,5 +2147,32 @@ export class TimeManagementService {
         for (const request of requests) {
             console.log("I will escalate those that deserve escalation")
         }
+    }
+    /**
+     * Iterates through all OPEN exceptions and re-evaluates them.
+     * Useful for one-time cleanups after a fix.
+     */
+    async cleanupObsoleteExceptions(): Promise<number> {
+        const openExceptions = await this.timeExceptionModel.find({ status: TimeExceptionStatus.OPEN });
+        let processedCount = 0;
+
+        // Use a set to avoid processing the same record multiple times
+        const recordIds = new Set<string>();
+        for (const ex of openExceptions) {
+            if (ex.attendanceRecordId) {
+                recordIds.add(ex.attendanceRecordId.toString());
+            }
+        }
+
+        for (const recordId of recordIds) {
+            try {
+                await this.syncExceptions(recordId);
+                processedCount++;
+            } catch (err) {
+                console.error(`[Cleanup] Failed to sync record ${recordId}:`, err.message);
+            }
+        }
+
+        return processedCount;
     }
 }

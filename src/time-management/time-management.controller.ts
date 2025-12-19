@@ -623,8 +623,8 @@ export class TimeManagementController {
     @Public()
     @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN, SystemRole.DEPARTMENT_HEAD)
     @Post('/escalate-pending-requests')
-    async escalatePendingRequests(): Promise<{ message: string }> {
-        return await this.timeManagementService.escalatePendingRequests();
+    async escalatePendingRequests(): Promise<{ escalatedCount: number }> {
+        return await this.timeManagementService.autoEscalateRequests();
     }
 
     //
@@ -664,4 +664,10 @@ export class TimeManagementController {
     //
     //
 
+    @Post('/cleanup-exceptions')
+    @Roles(SystemRole.HR_ADMIN, SystemRole.SYSTEM_ADMIN)
+    async cleanupAllExceptions(): Promise<{ success: boolean; count: number }> {
+        const count = await this.timeManagementService.cleanupObsoleteExceptions();
+        return { success: true, count };
+    }
 }
