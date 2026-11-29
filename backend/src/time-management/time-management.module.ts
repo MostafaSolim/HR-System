@@ -3,6 +3,7 @@ import { TimeManagementController } from './time-management.controller';
 import { TimeManagementService } from './time-management.service';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
+import { PayrollConfigurationModule } from '../payroll-configuration/payroll-configuration.module';
 import {
   NotificationLogSchema,
   NotificationLog,
@@ -40,9 +41,13 @@ import {
 import { HolidaySchema, Holiday } from './models/holiday.schema';
 import { EmployeeSystemRole, EmployeeSystemRoleSchema } from '../employee-profile/models/employee-system-role.schema';
 
+import { EmployeeProfile, EmployeeProfileSchema } from '../employee-profile/models/employee-profile.schema';
+import { LeaveRequest, LeaveRequestSchema } from '../leaves/models/leave-request.schema';
+
 @Module({
   imports: [
     forwardRef(() => AuthModule),
+    PayrollConfigurationModule,
     MongooseModule.forFeature([
       { name: NotificationLog.name, schema: NotificationLogSchema },
       {
@@ -58,6 +63,8 @@ import { EmployeeSystemRole, EmployeeSystemRoleSchema } from '../employee-profil
       { name: ShiftAssignment.name, schema: ShiftAssignmentSchema },
       { name: LatenessRule.name, schema: latenessRuleSchema },
       { name: Holiday.name, schema: HolidaySchema },
+      { name: EmployeeProfile.name, schema: EmployeeProfileSchema },
+      { name: LeaveRequest.name, schema: LeaveRequestSchema },
       { name: EmployeeSystemRole.name, schema: EmployeeSystemRoleSchema },
     ]),
   ],

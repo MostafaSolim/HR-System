@@ -14,7 +14,6 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Types } from 'mongoose';
-import { ShiftType } from '../models/shift-type.schema';
 
 export class CreateShiftDto {
   @ApiProperty({ description: 'Morning Shift' })
@@ -23,8 +22,8 @@ export class CreateShiftDto {
   name: string;
 
   @ApiProperty({ example: '693507c6d9e276b72c01c44e' })
-  @IsEnum(ShiftType)
-  shiftType: ShiftType;
+  @IsMongoId()
+  shiftType: string;
   
 
   @ApiProperty({ example: '09:00' })
@@ -70,8 +69,8 @@ export class UpdateShiftDto {
   name: string;
 
   @ApiProperty({ description: 'Shift type (TYPE yk)' })
-  @IsEnum(ShiftType)
-  shiftType: ShiftType;
+  @IsMongoId()
+  shiftType: string;
 
   @ApiProperty({ description: 'Start time (HH:mm)' })
   @IsString()

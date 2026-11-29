@@ -1,65 +1,6 @@
-# Project Checklist — Employee Profile
+# Employee profile requirements
 
-> Generated from the uploaded HTML/spreadsheet export. CSS, boilerplate, and visual styling were ignored; table content was preserved as implementation requirements.
-
-## 1. Project Overview & Scope
-- **Core Objective:** Manage employee profile self-service, manager visibility, HR master-data editing, profile change approvals, status updates, and cross-module employee data flows.
-- **Target Audience/User Roles:** Department Manager, Employee, employee, HR Admin, HR admin, HR Manager, Manager, manager, System, System Admin, system admin
-- **Source Coverage:** 11 non-empty extracted table rows; 2 actionable requirement/action rows converted into checklist items.
-
-## 2. Functional Requirements Checklist
-
-### General Requirements
-- [ ] **1. Employee Self-Service (View, Photo Update, Request Correction):** Implement/support this requirement exactly as described in the source row.
-  - **User Stories Needed (IDs/titles):** US-E2-04: As an employee, I want to view my full employee profile. US-E2-05: As an employee, I want to update my contact information (e.g., phone number, address). US-E2-12: As an employee, I want to add a short biography and upload a profile picture. US-E6-02: As an employee, I want to request corrections of data (e.g., job title or department).
-  - **Inputs Needed from Other Sub‑Systems:** Performance Module: Appraisal history (Date, Type, Score). Organizational Structure: Employee’s assigned Position and Department.
-  - **Downstream Sub‑Systems Depending on This Output:** Organizational Structure: If a correction request involves Position/Department, it might trigger an update/review in the Org Structure module. HR Admin/Manager Roles: All requests (US-E6-02, US-E2-06) feed directly into the HR Manager/Admin’s approval queue.
-  - **Key BRs (IDs):** BR 2g, 2n, 2o (Address, Phone, Email requirement). BR 3h (Education Details storage requirement). BR 16 (Appraisal records saved on profile). BR 20a (Only authorized roles can modify data).
-- [ ] **2. Department Manager View (Insight & Brief of Team):** Implement/support this requirement exactly as described in the source row.
-  - **User Stories Needed (IDs/titles):** US-E4-01: As a manager, I want to view my team members’ profiles (excluding sensitive info). US-E4-02: As a manager, I want to see a summary of my team’s job titles, and departments. US-E6-03: As an HR Admin, I want to be able to search for employees data.
-  - **Inputs Needed from Other Sub‑Systems:** Organizational Structure: Defines the direct supervisor/reporting line by position, which determines the team (direct reports) shown in this view.
-  - **Downstream Sub‑Systems Depending on This Output:** Performance Module: Manager’s review of employee profile data supports initiating performance reviews or setting objectives.
-  - **Key BRs (IDs):** BR 3d, 3e (Department/Supervisor links required). BR 10c (Pay Grade/Band definition). BR 18b (Privacy restrictions applied for Line Managers on sensitive data). BR 41b (Direct Managers see their team only).
-
-## 3. Data & State Requirements
-
-### Entities / Fields / Inputs Mentioned
-- Performance Module: Appraisal history (Date, Type, Score). Organizational Structure: Employee’s assigned Position and Department.
-- Organizational Structure: Defines the direct supervisor/reporting line by position, which determines the team (direct reports) shown in this view.
-
-### Outputs / Downstream Integrations / Data Flow
-- Organizational Structure: If a correction request involves Position/Department, it might trigger an update/review in the Org Structure module. HR Admin/Manager Roles: All requests (US-E6-02, US-E2-06) feed directly into the HR Manager/Admin’s approval queue.
-- Performance Module: Manager’s review of employee profile data supports initiating performance reviews or setting objectives.
-
-### IDs / Rules / Status Markers Detected
-- BR, NFR-14, US, US-E2-03, US-E2-04, US-E2-05, US-E2-06, US-E2-12, US-E4-01, US-E4-02, US-E6-02, US-E6-03, US-E7-04, US-E7-05, US-EP-04, US-EP-05
-
-## 4. Technical & Non-Functional Requirements
-
-### Constraints and Business Rules Extracted
-- BR 2g, 2n, 2o (Address, Phone, Email requirement). BR 3h (Education Details storage requirement). BR 16 (Appraisal records saved on profile). BR 20a (Only authorized roles can modify data).
-- BR 3d, 3e (Department/Supervisor links required). BR 10c (Pay Grade/Band definition). BR 18b (Privacy restrictions applied for Line Managers on sensitive data). BR 41b (Direct Managers see their team only).
-
-### UX / Edge Cases Explicitly or Strongly Implied by Source
-- Approval/rejection paths must have clear status tracking and user feedback.
-- Secure login and role-based access control must protect restricted operations.
-- Role-based access must restrict what each actor can view or modify.
-- Compliance/legal rules must be configurable and auditable where mentioned.
-
-## 5. Implementation Sequence (Suggested Roadmap)
-1. **Data Model & IDs:** Define database entities, status enums, rule IDs, and cross-module references for this module.
-2. **Access Control:** Implement roles/permissions for every actor listed in the source rows.
-3. **Core CRUD / Configuration:** Build create, view, update, delete/deactivate, or draft-management flows exactly where specified.
-4. **Workflow & Approval:** Add approval, rejection, escalation, and notification paths listed in the requirements.
-5. **Integration Layer:** Connect upstream inputs and downstream outputs listed in the source table.
-6. **Reports / Audit / Compliance:** Implement reporting, audit logs, legal/business-rule checks, and exports where stated.
-7. **QA Checklist Pass:** Test every checkbox item against its source row and confirm no unmapped IDs remain.
-
-## 6. Ambiguities & Blockers
-- This file is an HTML export of a spreadsheet, not a fully designed UI screen; UI layouts/components should not be invented beyond listed actions and fields.
-- Some rows contain shorthand such as “N/A,” incomplete IDs, typos, or notes like “concept only”; these require stakeholder confirmation before implementation.
-
-## 7. Complete Extracted Source Rows Appendix
+## Source rows
 
 | Row | Column A | Column B | Column C | Column D | Column E |
 |---|---|---|---|---|---|

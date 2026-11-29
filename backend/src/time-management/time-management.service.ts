@@ -1,6 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException, forwardRef, Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
+import { EmployeeProfile, EmployeeProfileDocument } from '../employee-profile/models/employee-profile.schema';
+import { LeaveRequest, LeaveRequestDocument } from '../leaves/models/leave-request.schema';
+import { LeaveStatus } from '../leaves/enums/leave-status.enum';
 import { Holiday, HolidayDocument } from './models/holiday.schema';
 import { AttendanceCorrectionReviewDto, CreateAttendanceCorrectionRequestDto, CreateAttendanceRecordDto, CreateHolidayDTO, CreateLatenessRuleDto, CreatePunchDto, CreateTimeExceptionDto, PunchDto, UpdateAttendanceCorrectionRequestDto, UpdateAttendanceRecordDto, UpdateHolidayDTO, UpdateLatenessRuleDto, UpdateTimeExceptionDto } from './dto/attendance.dto';
 import { CreateShiftDto, CreateShiftTypeDto, UpdateShiftDto, UpdateShiftTypeDto } from './dto/shift.dto';
@@ -183,6 +186,8 @@ export class TimeManagementService {
         @InjectModel(AttendanceCorrectionRequest.name) private readonly attendanceCorrectionModel: Model<AttendanceCorrectionRequestDocument>,
         @InjectModel(NotificationLog.name) private readonly notificationModel: Model<NotificationLogDocument>,
         @InjectModel(EmployeeSystemRole.name) private readonly employeeSystemRoleModel: Model<EmployeeSystemRoleDocument>,
+        @InjectModel(EmployeeProfile.name) private readonly employeeProfileModel: Model<EmployeeProfileDocument>,
+        @InjectModel(LeaveRequest.name) private readonly leaveRequestModel: Model<LeaveRequestDocument>,
         @Inject(forwardRef(() => PayrollConfigurationService))
         private readonly payrollConfigService: PayrollConfigurationService,
     ) { }
@@ -224,7 +229,7 @@ export class TimeManagementService {
 
         // Calculate shift start and end time
         const shiftStart = shiftTimeToDate(referenceDate, shift.startTime);
-        const shiftEnd = shiftTimeToDate(referenceDate, shift.endTime);
+        const shiftEnd = this.getShiftEnd(shift, referenceDate);
 
         // Ensure shift start and end times are valid
         if (isNaN(shiftStart.getTime()) || isNaN(shiftEnd.getTime())) {
@@ -684,7 +689,7 @@ export class TimeManagementService {
         const today = new Date();
         const expiredAssignments = await this.shiftAssignmentModel.find({
             endDate: { $lt: today },
-            status: { $ne: ShiftAssignmentStatus.EXPIRED },
+            status: { $in: [ShiftAssignmentStatus.APPROVED, ShiftAssignmentStatus.PENDING] },
         }).populate('shiftId').exec();
 
         for (const assignment of expiredAssignments) {
@@ -699,24 +704,7 @@ export class TimeManagementService {
     async createShift(dto: CreateShiftDto): Promise<ShiftDocument> {
         const newShift = new this.shiftModel(dto);
 
-        const toDate = (time: string): Date => {
-            const [h, m] = time.split(':').map(Number);
-            const d = new Date(); // today
-            d.setHours(h, m, 0, 0);
-            return d;
-        };
-
-
-        const toMinutes = (t: string) => {
-            const [h, m] = t.split(':').map(Number);
-            return h * 60 + m;
-        };
-
-        const startDate = toDate(newShift.startTime);
-        const endDate = toDate(newShift.endTime);
-
-        if (newShift.startTime === newShift.endTime || toMinutes(newShift.startTime) >= toMinutes(newShift.endTime))
-            throw new NotFoundException('Shift start time must be before end time');
+        this.validateShiftTimes(newShift.startTime, newShift.endTime);
 
         if (newShift.graceInMinutes && newShift.graceInMinutes < 0)
             throw new NotFoundException('Grace in minutes must be non-negative');
@@ -725,17 +713,20 @@ export class TimeManagementService {
             throw new NotFoundException('Grace out minutes must be non-negative');
 
 
-        if (await this.isHoliday(startDate) || await this.isHoliday(endDate)) {
-            console.log('why would he do that?')
-            throw new NotFoundException('Shift cannot start or end on a holiday');
-        }
-
         return newShift.save();
+    }
+
+    private validateShiftTimes(startTime: string, endTime: string): void {
+        const format = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+        if (!format.test(startTime) || !format.test(endTime) || startTime === endTime) {
+            throw new BadRequestException('Shift times must be distinct and use HH:mm format');
+        }
     }
 
     async updateShift(id: string, dto: UpdateShiftDto): Promise<ShiftDocument> {
         if (!mongoose.Types.ObjectId.isValid(id))
             throw new NotFoundException(`Shift with id ${id} not found`);
+        this.validateShiftTimes(dto.startTime, dto.endTime);
         const u = await this.shiftModel.findByIdAndUpdate(id, dto, { new: true });
         if (!u)
             throw new NotFoundException(`Shift with id ${id} not found`);
@@ -751,22 +742,10 @@ export class TimeManagementService {
         return d;
     }
 
-    async isHoliday(date: Date): Promise<boolean> {
-        const holiday = await this.holidayModel.findOne({
-            startDate: { $lte: date },
-            $or: [
-                { endDate: { $gte: date } },
-                { endDate: null }
-            ]
-        });
-
-        return !!holiday;
-    }
-
     async createHoliday(data: CreateHolidayDTO): Promise<HolidayDocument> {
         let newHoliday = new this.holidayModel(data);
-        if (!newHoliday || !newHoliday.startDate || !newHoliday.endDate)
-            throw new NotFoundException('Could not create holiday');
+        if (newHoliday.endDate && newHoliday.endDate < newHoliday.startDate)
+            throw new BadRequestException('Holiday end date must be on or after its start date');
 
         return newHoliday.save();
     }
@@ -859,7 +838,7 @@ export class TimeManagementService {
     async createShiftAssignmentByDepartment(shiftData: CreateShiftAssignmentDtoDepartment): Promise<ShiftAssignmentDocument> {
         let bro = new this.shiftAssignmentModel(shiftData);
         if (!bro) throw new NotFoundException('Could not create shift assignment for this employee');
-        this.handleShiftAssignment(bro);
+        await this.handleShiftAssignment(bro);
         return bro.save();
     }
 
@@ -904,7 +883,7 @@ export class TimeManagementService {
     async createShiftAssignmentByPosition(shiftData: CreateShiftAssignmentDtoPosition): Promise<ShiftAssignmentDocument> {
         const bro = new this.shiftAssignmentModel(shiftData);
         if (!bro) throw new NotFoundException('Could not create shift assignment for this position');
-        this.handleShiftAssignment(bro);
+        await this.handleShiftAssignment(bro);
         return bro.save();
     }
 
@@ -1389,42 +1368,40 @@ export class TimeManagementService {
      * Get the shift for an employee on a specific date via shift assignment
      * Shift assignments tell us who has what shift and when
      */
-    async getShiftForEmployeeOnDate(employeeId: Types.ObjectId, date: Date): Promise<{ shift: ShiftDocument | null, assignment: ShiftAssignmentDocument | null }> {
-        const startOfDay = new Date(date);
-        startOfDay.setHours(0, 0, 0, 0);
+    private async getAssignmentScope(employeeId: Types.ObjectId) {
+        const profile = await this.employeeProfileModel.findById(employeeId);
+        return [
+            { employeeId },
+            ...(profile?.primaryPositionId ? [{ positionId: profile.primaryPositionId }] : []),
+            ...(profile?.primaryDepartmentId ? [{ departmentId: profile.primaryDepartmentId }] : []),
+        ];
+    }
 
-        const endOfDay = new Date(date);
-        endOfDay.setHours(23, 59, 59, 999);
-
-        // Find active shift assignment for this employee on this date
-        const assignment = await this.shiftAssignmentModel
-            .findOne({
-                employeeId,
-                startDate: { $lte: endOfDay },
-                $or: [
-                    { endDate: { $gte: startOfDay } },
-                    { endDate: null } // Ongoing assignment
-                ],
-                status: { $in: [ShiftAssignmentStatus.APPROVED, ShiftAssignmentStatus.PENDING] }
-            })
-            .populate('shiftId')
-            .exec();
-
-        if (!assignment) {
-            console.log(`No active shift assignment found for employee ${employeeId} on ${date.toDateString()}`);
-            return { shift: null, assignment: null };
-        }
-
-        // If populate worked, shiftId should be a ShiftDocument
+    private isScheduledDay(assignment: ShiftAssignmentDocument, date: Date): boolean {
         const shift = assignment.shiftId as unknown as ShiftDocument;
+        if (!shift || shift.active === false) return false;
+        const rule = assignment.scheduleRuleId as unknown as ScheduleRuleDocument | undefined;
+        if (!rule?.pattern || rule.active === false || /^Mon[-–]Fri$/.test(rule.pattern)) return !isWeekend(date);
+        if (rule.pattern === 'Weekend') return isWeekend(date);
+        if (/^Sun[-–]Sat$/.test(rule.pattern)) return true;
+        const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()];
+        return rule.pattern.split(',').some(day => day.trim() === weekday);
+    }
 
-        if (!shift) {
-            console.log(`Assignment found but shift not populated or doesn't exist: ${assignment.shiftId}`);
-            return { shift: null, assignment };
-        }
-
-        console.log(`Found shift assignment for employee ${employeeId}: Assignment ID ${assignment._id}, Shift ID ${shift._id}, Status: ${assignment.status}`);
-        return { shift, assignment };
+    async getShiftForEmployeeOnDate(employeeId: Types.ObjectId, date: Date): Promise<{ shift: ShiftDocument | null, assignment: ShiftAssignmentDocument | null }> {
+        const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
+        const scope = await this.getAssignmentScope(employeeId);
+        const assignments = await this.shiftAssignmentModel.find({
+            $and: [{ $or: scope }, { $or: [{ endDate: { $gte: startOfDay } }, { endDate: null }] }],
+            startDate: { $lte: endOfDay },
+            status: { $in: [ShiftAssignmentStatus.APPROVED, ShiftAssignmentStatus.PENDING, ShiftAssignmentStatus.EXPIRED] },
+        }).sort({ startDate: -1 }).populate('shiftId').populate('scheduleRuleId');
+        const matching = assignments.filter(assignment => this.isScheduledDay(assignment, date));
+        const assignment = matching.find(item => item.employeeId)
+            ?? matching.find(item => item.positionId)
+            ?? matching[0];
+        return { shift: (assignment?.shiftId as unknown as ShiftDocument) ?? null, assignment: assignment ?? null };
     }
 
     /**
@@ -1437,23 +1414,50 @@ export class TimeManagementService {
         const endOfDay = new Date(date);
         endOfDay.setHours(23, 59, 59, 999);
 
-        const holiday = await this.holidayModel.findOne({
-            active: true,
-            $or: [
-                // Multi-day holiday
-                {
-                    startDate: { $lte: endOfDay },
-                    endDate: { $gte: startOfDay },
-                },
-                // Single-day holiday
-                {
-                    startDate: { $gte: startOfDay, $lte: endOfDay },
-                    endDate: null,
-                },
-            ],
-        }).exec();
+        return Boolean(await this.holidayModel.exists(this.holidayFilter(startOfDay, endOfDay)));
+    }
 
-        return !!holiday;
+    private async isOnApprovedLeave(employeeId: Types.ObjectId, date: Date): Promise<boolean> {
+        const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+        return Boolean(await this.leaveRequestModel.exists({
+            employeeId,
+            status: LeaveStatus.APPROVED,
+            'dates.from': { $lt: end },
+            'dates.to': { $gte: start },
+        }));
+    }
+
+    private holidayFilter(start: Date, end: Date) {
+        return {
+            active: true,
+            startDate: { $lte: end },
+            $or: [
+                { endDate: { $gte: start } },
+                { endDate: null, startDate: { $gte: start } },
+            ],
+        };
+    }
+
+    private async getWorkingDates(periodDate: Date): Promise<Date[]> {
+        const year = periodDate.getFullYear();
+        const month = periodDate.getMonth();
+        const start = new Date(year, month, 1);
+        const end = new Date(year, month + 1, 0, 23, 59, 59, 999);
+        const holidays = await this.holidayModel.find(this.holidayFilter(start, end));
+        const workingDates: Date[] = [];
+
+        for (let day = 1; day <= end.getDate(); day++) {
+            const date = new Date(year, month, day);
+            const endOfDay = new Date(year, month, day, 23, 59, 59, 999);
+            if (!holidays.some(holiday =>
+                holiday.startDate <= endOfDay && (holiday.endDate ?? holiday.startDate) >= date
+            )) {
+                workingDates.push(date);
+            }
+        }
+
+        return workingDates;
     }
 
 
@@ -1475,6 +1479,8 @@ export class TimeManagementService {
         if (isHoliday) {
             return { shouldCreate: false, reason: 'Holiday - no time exception required' };
         }
+
+        if (await this.isOnApprovedLeave(employeeId, date)) return { shouldCreate: false, reason: 'Approved leave' };
 
         // Get shift for employee on this date
         const { shift, assignment } = await this.getShiftForEmployeeOnDate(employeeId, date);
@@ -1510,7 +1516,7 @@ export class TimeManagementService {
 
         // Build shift start and end times for this date
         const shiftStart = this.buildDateFromTime(shift.startTime, date);
-        const shiftEnd = this.buildDateFromTime(shift.endTime, date);
+        const shiftEnd = this.getShiftEnd(shift, date);
 
         // Calculate acceptable punch windows
         // IN: 30 min before (startTime + graceIn) to 30 min after
@@ -2032,41 +2038,8 @@ export class TimeManagementService {
      * Used by payroll-execution to calculate daily rate
      */
     async getWorkDaysInMonth(periodDate: Date): Promise<number> {
-        try {
-            const year = periodDate.getFullYear();
-            const month = periodDate.getMonth();
-            const startOfMonth = new Date(year, month, 1);
-            const endOfMonth = new Date(year, month + 1, 0);
-
-            const holidays = await this.holidayModel.find({
-                startDate: { $gte: startOfMonth, $lte: endOfMonth },
-                active: true,
-            });
-
-            const holidayDates = new Set<string>();
-            for (const holiday of holidays) {
-                const end = holiday.endDate || holiday.startDate;
-                const current = new Date(holiday.startDate);
-                while (current <= end) {
-                    holidayDates.add(current.toDateString());
-                    current.setDate(current.getDate() + 1);
-                }
-            }
-
-            let workDays = 0;
-            for (let day = 1; day <= endOfMonth.getDate(); day++) {
-                const currentDate = new Date(year, month, day);
-                const dayOfWeek = currentDate.getDay();
-                if (dayOfWeek === 0 || dayOfWeek === 6) continue;
-                if (holidayDates.has(currentDate.toDateString())) continue;
-                workDays++;
-            }
-
-            return workDays || 22;
-        } catch (error) {
-            console.error('Error calculating work days:', error);
-            return 22;
-        }
+        const dates = await this.getWorkingDates(periodDate);
+        return dates.filter(date => !isWeekend(date)).length;
     }
 
     async getEmployeeOvertimeHours(employeeId: string, periodDate: Date): Promise<number> {
@@ -2112,34 +2085,45 @@ export class TimeManagementService {
     }
 
     async getEmployeeAbsenceDays(employeeId: string, periodDate: Date): Promise<number> {
-        try {
-            const expectedWorkDays = await this.getWorkDaysInMonth(periodDate);
-            const startOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth(), 1);
-            const endOfMonth = new Date(periodDate.getFullYear(), periodDate.getMonth() + 1, 0);
-            endOfMonth.setHours(23, 59, 59, 999);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const dates = (await this.getWorkingDates(periodDate)).filter(date => date < today);
+        if (!dates.length) return 0;
 
-            const attendanceRecords = await this.attendanceRecordModel.find({
-                employeeId: new Types.ObjectId(employeeId),
-                'punches.time': { $gte: startOfMonth, $lte: endOfMonth }
-            });
+        const start = dates[0];
+        const last = dates[dates.length - 1];
+        const end = new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59, 999);
+        const employee = new Types.ObjectId(employeeId);
+        const scope = await this.getAssignmentScope(employee);
+        const [assignments, records, leaves] = await Promise.all([
+            this.shiftAssignmentModel.find({
+                $and: [{ $or: scope }, { $or: [{ endDate: { $gte: start } }, { endDate: null }] }],
+                startDate: { $lte: end },
+                status: { $in: [ShiftAssignmentStatus.APPROVED, ShiftAssignmentStatus.PENDING, ShiftAssignmentStatus.EXPIRED] },
+            }).populate('shiftId').populate('scheduleRuleId'),
+            this.attendanceRecordModel.find({
+                employeeId: employee,
+                punches: { $elemMatch: { time: { $gte: start, $lte: end } } },
+            }),
+            this.leaveRequestModel.find({
+                employeeId: employee,
+                status: LeaveStatus.APPROVED,
+                'dates.from': { $lte: end },
+                'dates.to': { $gte: start },
+            }),
+        ]);
+        const attendedDates = new Set(records.flatMap(record =>
+            record.punches.slice(0, 1).map(punch => punch.time.toDateString())
+        ));
 
-            const presenceCount = attendanceRecords.filter(r => r.totalWorkMinutes > 0).length;
-            const recordIds = attendanceRecords.map(r => r._id);
-
-            // BR-TM-18: Check for APPROVED exceptions (LATE, EARLY_LEAVE, SHORT_TIME)
-            // If approved, they don't count as "Absence" or "Deduction day"
-            const approvedExceptionsCount = await this.timeExceptionModel.countDocuments({
-                attendanceRecordId: { $in: recordIds },
-                type: { $in: [TimeExceptionType.LATE, TimeExceptionType.EARLY_LEAVE, TimeExceptionType.SHORT_TIME] },
-                status: TimeExceptionStatus.APPROVED,
-            });
-
-            const absence = Math.max(0, expectedWorkDays - presenceCount - approvedExceptionsCount);
-            return absence;
-        } catch (error) {
-            console.error('Error calculating absence:', error);
-            return 0;
-        }
+        return dates.filter(date => {
+            const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
+            return !attendedDates.has(date.toDateString())
+                && !leaves.some(leave => leave.dates.from <= endOfDay && leave.dates.to >= date)
+                && assignments.some(assignment => assignment.startDate <= endOfDay
+                    && (!assignment.endDate || assignment.endDate >= date)
+                    && this.isScheduledDay(assignment, date));
+        }).length;
     }
 
     async getUnpaidLeaves(employeeId: string, periodDate: Date): Promise<number> {
@@ -2194,6 +2178,49 @@ export class TimeManagementService {
     //
     //
     //
+    private getShiftEnd(shift: Shift, date: Date): Date {
+        const end = this.buildDateFromTime(shift.endTime, date);
+        if (shift.endTime < shift.startTime) end.setDate(end.getDate() + 1);
+        return end;
+    }
+
+    async clockInOrOut(id: string, type: PunchType): Promise<AttendanceRecordDocument> {
+        if (!Types.ObjectId.isValid(id)) throw new BadRequestException('Employee profile is required');
+        if (!Object.values(PunchType).includes(type)) throw new BadRequestException('Punch type must be IN or OUT');
+        const employeeId = new Types.ObjectId(id);
+        const time = new Date();
+        const start = new Date(time.getFullYear(), time.getMonth(), time.getDate());
+        const end = new Date(time.getFullYear(), time.getMonth(), time.getDate() + 1);
+
+        if (type === PunchType.OUT) {
+            const yesterday = new Date(time.getFullYear(), time.getMonth(), time.getDate() - 1);
+            const overnight = await this.attendanceRecordModel.findOne({
+                employeeId,
+                'punches.0.time': { $gte: yesterday, $lt: start },
+            }).sort({ 'punches.0.time': -1 });
+            if (overnight?.punches.at(-1)?.type === PunchType.IN) {
+                const { shift } = await this.getShiftForEmployeeOnDate(employeeId, overnight.punches[0].time);
+                if (shift && shift.endTime < shift.startTime
+                    && time < this.buildDateFromTime(shift.startTime, start)) {
+                    return this.addPunchToAttendance(overnight.id, { type, time });
+                }
+            }
+        }
+
+        if (await this.isDateHoliday(time)) throw new BadRequestException('Today is a holiday');
+        if (await this.isOnApprovedLeave(employeeId, time)) throw new BadRequestException('You are on approved leave today');
+        const { shift } = await this.getShiftForEmployeeOnDate(employeeId, time);
+        if (!shift) throw new BadRequestException('No shift is scheduled for today');
+
+        const record = await this.attendanceRecordModel.findOne({
+            employeeId,
+            'punches.0.time': { $gte: start, $lt: end },
+        });
+        if (record) return this.addPunchToAttendance(record.id, { type, time });
+        if (type === PunchType.OUT) throw new BadRequestException('Clock in before clocking out');
+        return this.createAttendance({ employeeId: id, punches: [{ type, time }] });
+    }
+
     async addPunchToAttendance(id: string, punch: CreatePunchDto) {
         const record = await this.attendanceRecordModel.findById(id);
         if (!record) { throw new NotFoundException('Attendance record not found'); }

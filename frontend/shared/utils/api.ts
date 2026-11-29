@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { ENV } from '../constants';
+import { API_ENDPOINTS, ENV } from '../constants';
 
 /**
  * API Client Configuration
@@ -45,13 +45,17 @@ class ApiClient {
         return response;
       },
       (error: any) => {
-        // Debug: Log errors in development
-        if (process.env.NODE_ENV === 'development') {
-          console.error('API Error:', error.response?.status, error.config?.url, error.message);
-        }
-
         const status = error.response?.status;
         const url: string = error.config?.url || '';
+        const auth = API_ENDPOINTS.AUTH;
+        if (
+          (url === auth.ME || url === auth.LOGIN || url === auth.REGISTER) &&
+          (status === undefined || status >= 500)
+        ) {
+          console.warn('Auth request failed', { endpoint: url, code: error.code, status });
+        } else if (process.env.NODE_ENV === 'development') {
+          console.error('API Error:', status, url, error.message);
+        }
 
         if (status === 401) {
           const isAuthEndpoint =

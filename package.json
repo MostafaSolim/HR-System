@@ -6,7 +6,8 @@
   "scripts": {
     "start": "concurrently \"cd backend && pnpm start\" \"cd frontend && pnpm start\"",
     "build:all": "concurrently \"cd backend && pnpm run build\" \"cd frontend && pnpm run build\"",
-    "install:all": "pnpm install --frozen-lockfile"
+    "install:all": "pnpm --filter . --filter ./backend --filter ./frontend install --frozen-lockfile",
+    "seed:demo-employees": "pnpm --dir backend exec node --env-file=.env -r ts-node/register/transpile-only src/seeds/seed-demo-employees.ts"
   },
   "keywords": [],
   "author": "",
@@ -21,5 +22,8 @@
   "type": "module",
   "dependencies": {
     "concurrently": "^10.0.7"
+  },
+  "devDependencies": {
+    "oxlint": "^1.95.0"
   }
 }

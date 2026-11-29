@@ -1,10 +1,11 @@
 import axios from 'axios';
+import { API_ENDPOINTS, ENV } from '@/shared/constants';
 import { AttendanceRecord, AttendanceCorrectionRequest, CreateOvertimeRuleDto, OvertimeRule, PunchPolicy, Shift, ShiftType, Holiday, ShiftAssignment, TimeException, ScheduleRule, NotificationLog, LatenessRule, CreateAttendanceCorrectionRequestDto, Punch, UpdateAttendanceRecordDto, CreateAttendanceRecordDto, PunchType } from '../types';
 import { mapIds } from './utils';
 import HolidayList from '../components/HolidayList';
 import axiosInstance from './axiosinstance';
 
-const BASE_URL = 'http://localhost:3000/time-management';
+const BASE_URL = `${ENV.API_URL}${API_ENDPOINTS.TIME_MANAGEMENT}`;
 
 const toArray = (data: any): any[] => {
   if (Array.isArray(data)) return data;
@@ -33,6 +34,10 @@ const mapShiftAssignment = (a: any): ShiftAssignment => ({
 // Yalla bina
 // ============================================================
 
+
+export async function clockInOrOut(type: PunchType) {
+  await axios.post(`${BASE_URL}/attendance/me/punch`, { type }, { withCredentials: true });
+}
 
 export const getShift = async (id: string) => {
   try {

@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/shared/hooks";
 import { useRouter } from "next/navigation";
 import { getAllEmployees } from "../../hr/api/hrApi";
-import { addPunchToAttendance, createAttendanceRecord, getAllAttendanceRecord, getAllHolidays, getShiftAssignmentsByDepartment, getShiftAssignmentsByEmployee, getShiftAssignmentsByPosition } from "../api/index";
+import { clockInOrOut, createAttendanceRecord } from "../api/index";
 import s from "../page.module.css";
 import { PunchType } from "../types";
 import * as XLSX from "xlsx";
-import { profileApi } from "../../employee-profile/api/profileApi";
 import styles from "./EmployeeClock.module.css";
 
 export default function EmployeeClock() {
@@ -42,125 +41,8 @@ export default function EmployeeClock() {
         return;
       }
 
-      const today = new Date();
-
-      // Helper: strip time portion for date-only comparison
-      const toDateOnly = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      const todayOnly = toDateOnly(today).getTime();
-
-      try {
-        const [
-          profile,
-          holidays
-        ] = await Promise.all([
-          profileApi.getMyProfile(),
-          getAllHolidays()
-        ]);
-
-        const [
-          employeeAssignments,
-          departmentAssignments,
-          positionAssignments
-        ] = await Promise.all([
-          getShiftAssignmentsByEmployee(user.userid),
-          profile.primaryDepartmentId ? getShiftAssignmentsByDepartment(profile.primaryDepartmentId) : Promise.resolve([]),
-          profile.primaryPositionId ? getShiftAssignmentsByPosition(profile.primaryPositionId) : Promise.resolve([])
-        ]);
-
-        const currentUserProfile = profile;
-
-        // Helper to compare IDs safely
-        const getIdsMatch = (id1: any, id2: any) => {
-          if (!id1 || !id2) return false;
-          const s1 = (typeof id1 === 'object' && id1?._id) ? id1._id : id1;
-          const s2 = (typeof id2 === 'object' && id2?._id) ? id2._id : id2;
-          return String(s1) === String(s2);
-        };
-
-        const isAssignmentActive = (a: any) => {
-          if (!a || (a.status !== 'APPROVED' && a.status !== 'PENDING')) return false;
-          const start = toDateOnly(new Date(a.startDate)).getTime();
-          const end = a.endDate ? toDateOnly(new Date(a.endDate)).getTime() : new Date(8640000000000000).getTime();
-          return todayOnly >= start && todayOnly <= end;
-        };
-
-        let activeAssignment = null;
-
-        // 1. Direct Employee Assignment
-        activeAssignment = employeeAssignments.find((a: any) =>
-          getIdsMatch(a.employeeId, user.userid) && isAssignmentActive(a)
-        );
-
-        // 2. Department Assignment
-        if (!activeAssignment && currentUserProfile?.primaryDepartmentId) {
-          activeAssignment = departmentAssignments.find((a: any) =>
-            getIdsMatch(a.departmentId, currentUserProfile.primaryDepartmentId) && isAssignmentActive(a)
-          );
-        }
-
-        // 3. Position Assignment
-        if (!activeAssignment && currentUserProfile?.primaryPositionId) {
-          activeAssignment = positionAssignments.find((a: any) =>
-            getIdsMatch(a.positionId, currentUserProfile.primaryPositionId) && isAssignmentActive(a)
-          );
-        }
-
-        if (!activeAssignment) {
-          setMessage("No shift assignment found for today; contact your manager if this is an error.");
-          setLoading(false);
-          return;
-        }
-
-        // Check Holidays
-        const isHoliday = holidays.some((h: any) => {
-          if (!h || !h.active) return false;
-          const start = toDateOnly(new Date(h.startDate)).getTime();
-          const end = h.endDate ? toDateOnly(new Date(h.endDate)).getTime() : toDateOnly(new Date(h.startDate)).getTime();
-          return todayOnly >= start && todayOnly <= end;
-        });
-
-        if (isHoliday) {
-          setMessage("It is a holiday... take a rest ya basha");
-          setLoading(false);
-          return;
-        }
-
-      } catch (err: any) {
-        console.error('Failed to validate shift/holiday:', err);
-        setMessage("Error validating information: " + (err.message || "Unknown error"));
-        setLoading(false);
-        return;
-      }
-
-      const all = await getAllAttendanceRecord();
-      const todayStr = today.toDateString();
-
-      const existingRecord = all.find(record =>
-        record.employeeId === user.userid &&
-        record.punches?.some(p =>
-          new Date(p.time).toDateString() === todayStr
-        )
-      );
-
-
-      const punch = {
-        type: punchType,
-        time: new Date(),
-      };
-
-      if (existingRecord) {
-        // PATCH :D
-        await addPunchToAttendance(existingRecord.id, punch);
-        setMessage(`Punch ${punchType} recorded successfully at ${new Date().toLocaleTimeString()}`);
-      } else {
-        // CREATE new record
-        await createAttendanceRecord({
-          employeeId: user.userid,
-          punches: [punch],
-          finalisedForPayroll: true,
-        });
-        setMessage(`Attendance record created with ${punchType} punch at ${new Date().toLocaleTimeString()}`);
-      }
+      await clockInOrOut(punchType);
+      setMessage(`Punch ${punchType} recorded successfully at ${new Date().toLocaleTimeString()}`);
 
       setPunchType(punchType === PunchType.IN ? PunchType.OUT : PunchType.IN);
 

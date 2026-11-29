@@ -13,7 +13,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { authApi, fetchMe } from '../api/authApi';
+import { authApi, fetchMe, REGISTRATION_TIMEOUT } from '../api/authApi';
 import type {
   AuthUser,
   LoginDto,
@@ -100,7 +100,13 @@ export const useAuthNoCheck = () => {
     setError(null);
     setIsLoading(true);
     try {
+      const deadline = performance.now() + REGISTRATION_TIMEOUT;
       const data = await authApi.register(registerDto);
+      const remaining = Math.floor(deadline - performance.now());
+      if (remaining <= 0) {
+        router.push('/login');
+        return data;
+      }
       
       // After successful registration, automatically log in the user
       // Use the same email and password from registration
@@ -108,7 +114,7 @@ export const useAuthNoCheck = () => {
         const loginData = await authApi.login({
           email: registerDto.email,
           password: registerDto.password,
-        });
+        }, remaining);
         // Set user data from login response
         setUser(loginData.user);
         
@@ -121,11 +127,8 @@ export const useAuthNoCheck = () => {
         
         // Redirect to home after successful login
         router.push('/');
-      } catch (loginErr: any) {
-        // If auto-login fails, still redirect to home
-        // User can log in manually from there
-        console.error('Auto-login after registration failed:', loginErr);
-        router.push('/');
+      } catch {
+        router.push('/login');
       }
       
       return data;

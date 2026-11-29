@@ -319,7 +319,6 @@
             code: 'HR',
             name: 'Human Resources',
             description: 'Default HR department',
-            isActive: true,
           },
           $set: {
             isActive: true,

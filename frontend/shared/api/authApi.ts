@@ -3,6 +3,7 @@
  * Handles all auth-related API calls and error mapping
  */
 
+import { isAxiosError } from 'axios';
 import { apiClient } from '../utils/api';
 import { API_ENDPOINTS } from '../constants';
 import type {
@@ -15,10 +16,27 @@ import type {
   AuthUser,
 } from '../types/auth';
 
+const SESSION_CHECK_TIMEOUT = 3_000;
+const LOGIN_TIMEOUT = 10_000;
+export const REGISTRATION_TIMEOUT = 5_000;
+
 /**
  * Fetch current authenticated user
  */
-export const fetchMe = () => apiClient.get<AuthUser>(API_ENDPOINTS.AUTH.ME);
+export const fetchMe = () => apiClient.get<AuthUser>(API_ENDPOINTS.AUTH.ME, {
+  timeout: SESSION_CHECK_TIMEOUT,
+});
+
+const getConnectionErrorMessage = (err: unknown, action: 'login' | 'register'): string | undefined => {
+  if (!isAxiosError(err) || err.response || !err.request) return;
+
+  const timedOut = err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT';
+  if (timedOut && action === 'register') {
+    return 'Registration timed out. Try signing in before submitting again. The server may have created your account.';
+  }
+  if (timedOut) return 'Sign-in timed out. Please try again.';
+  return 'Could not reach the HR server. Please try again in a moment.';
+};
 
 /**
  * Map login errors to user-friendly messages
@@ -54,11 +72,7 @@ const getLoginErrorMessage = (err: any): string => {
     }
   }
 
-  if (err.request) {
-    return 'Network error. Please check your connection and try again.';
-  }
-
-  return err.message || 'An unexpected error occurred.';
+  return getConnectionErrorMessage(err, 'login') || err.message || 'An unexpected error occurred.';
 };
 
 /**
@@ -87,11 +101,7 @@ const getRegisterErrorMessage = (err: any): string => {
     }
   }
 
-  if (err.request) {
-    return 'Network error. Please check your connection and try again.';
-  }
-
-  return err.message || 'An unexpected error occurred.';
+  return getConnectionErrorMessage(err, 'register') || err.message || 'An unexpected error occurred.';
 };
 
 /**
@@ -101,9 +111,11 @@ export const authApi = {
   /**
    * Login user
    */
-  async login(dto: LoginDto): Promise<LoginResponse> {
+  async login(dto: LoginDto, timeout = LOGIN_TIMEOUT): Promise<LoginResponse> {
     try {
-      const res = await apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, dto);
+      const res = await apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, dto, {
+        timeout,
+      });
       return res.data;
     } catch (err: any) {
       throw new Error(getLoginErrorMessage(err));
@@ -115,7 +127,9 @@ export const authApi = {
    */
   async register(dto: RegisterDto): Promise<RegisterResponse> {
     try {
-      const res = await apiClient.post<RegisterResponse>(API_ENDPOINTS.AUTH.REGISTER, dto);
+      const res = await apiClient.post<RegisterResponse>(API_ENDPOINTS.AUTH.REGISTER, dto, {
+        timeout: REGISTRATION_TIMEOUT,
+      });
       return res.data;
     } catch (err: any) {
       throw new Error(getRegisterErrorMessage(err));
