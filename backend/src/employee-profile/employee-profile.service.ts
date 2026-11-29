@@ -6,8 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
-import { Model, Types, Connection } from 'mongoose';
-import { GridFSBucket } from 'mongodb';
+import { Model, Types, Connection, mongo } from 'mongoose';
 import { Readable } from 'stream';
 
 import {
@@ -39,8 +38,8 @@ import { OrganizationStructureService } from '../organization-structure/organiza
 
 @Injectable()
 export class EmployeeProfileService {
-  private profilePictureBucket: GridFSBucket;
-  private meetingsBucket: GridFSBucket;
+  private profilePictureBucket: mongo.GridFSBucket;
+  private meetingsBucket: mongo.GridFSBucket;
   private readonly MEETINGS_FILENAME = 'one-on-one-meetings.json';
 
   constructor(
@@ -62,11 +61,11 @@ export class EmployeeProfileService {
   ) {
     // Initialize GridFS bucket for profile pictures
     // This creates collections: profile_pictures.files and profile_pictures.chunks
-    this.profilePictureBucket = new GridFSBucket(this.connection.db, {
+    this.profilePictureBucket = new mongo.GridFSBucket(this.connection.db, {
       bucketName: 'profile_pictures',
     });
     // Initialize GridFS bucket for meetings (to check if employee has meeting with manager)
-    this.meetingsBucket = new GridFSBucket(this.connection.db, {
+    this.meetingsBucket = new mongo.GridFSBucket(this.connection.db, {
       bucketName: 'one_on_one_meetings',
     });
   }

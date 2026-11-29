@@ -40,7 +40,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { Public } from "../auth/decorators/public.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { NotificationLogDocument } from './models/notification-log.schema';
-import { RolesGuard } from '@/auth';
+import { RolesGuard } from '../auth';
 
 //@ApiBearerAuth()
 //@UseGuards(RolesGuard)

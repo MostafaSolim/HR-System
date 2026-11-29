@@ -35,8 +35,9 @@ export default function AttendanceRecordPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
-    await deleteAttendanceRecord(id);
-    load();
+    const result = await deleteAttendanceRecord(id);
+    if (!result) throw new Error("Attendance record deletion failed");
+    await load();
   };
 
   const router = useRouter();

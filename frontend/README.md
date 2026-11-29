@@ -1,24 +1,25 @@
 # HR System Frontend
 
-Frontend application for the HR Management System built with Next.js 14, TypeScript, and a warm, cozy design system.
+Frontend application for the HR Management System built with Next.js 16, TypeScript, and a warm, cozy design system.
 
 ## 🚀 Quick Start
 
 ```bash
-# Install dependencies
-npm install
+# Install dependencies from the workspace root
+pnpm install --frozen-lockfile
+cd frontend
 
 # Create .env file
 echo "NEXT_PUBLIC_API_URL=http://localhost:3000" > .env
 
 # Run development server (runs on port 3001 by default)
-npm run dev
+pnpm run dev
 
 # Build for production
-npm run build
+pnpm run build
 
 # Start production server
-npm start
+pnpm start
 ```
 
 **Default Ports:**
@@ -650,11 +651,11 @@ NEXT_PUBLIC_API_URL=http://localhost:3000
 ### Available Scripts
 
 ```bash
-npm run dev      # Start development server (port 3001)
-npm run build    # Build for production
-npm start        # Start production server
-npm run lint     # Run ESLint
-npm run type-check  # TypeScript type checking
+pnpm run dev      # Start development server (port 3001)
+pnpm run build    # Build for production
+pnpm start        # Start production server
+pnpm run lint     # Run ESLint
+pnpm run type-check  # TypeScript type checking
 ```
 
 ### Project Defaults

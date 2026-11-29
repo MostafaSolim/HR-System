@@ -28,12 +28,9 @@ yarn-error.log*
 .env
 !.env.example
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
-# Mostafa
-/temp
+pnpm-lock.yaml
+pnpm-workspace.yaml

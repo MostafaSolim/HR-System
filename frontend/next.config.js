@@ -1,16 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  reactStrictMode: true,
-  typescript: {
-    ignoreBuildErrors: false,
-  },
-  eslint: {
-    ignoreDuringBuilds: false,
-  },
-}
+  reactStrictMode: false,
+};
 
-module.exports = {
-  reactStrictMode:false,
-  nextConfig
-}
-
+module.exports = nextConfig;

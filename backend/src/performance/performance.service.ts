@@ -90,16 +90,15 @@ import {
 } from './dto/visibility-rule.dto';
 import { PerformanceGoalDto, GoalStatus } from './dto/performance-goal.dto';
 import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
-import { GridFSBucket } from 'mongodb';
+import { Connection, mongo } from 'mongoose';
 import { Readable } from 'stream';
 
 @Injectable()
 export class PerformanceService implements OnModuleInit {
   private readonly logger = new Logger(PerformanceService.name);
-  private visibilityRulesBucket: GridFSBucket;
-  private meetingsBucket: GridFSBucket;
-  private goalsBucket: GridFSBucket;
+  private visibilityRulesBucket: mongo.GridFSBucket;
+  private meetingsBucket: mongo.GridFSBucket;
+  private goalsBucket: mongo.GridFSBucket;
   private readonly VISIBILITY_RULES_FILENAME = 'visibility-rules.json';
   private readonly MEETINGS_FILENAME = 'one-on-one-meetings.json';
   private readonly GOALS_FILENAME = 'performance-goals.json';
@@ -127,13 +126,13 @@ export class PerformanceService implements OnModuleInit {
     @InjectConnection() private connection: Connection,
   ) {
     // Initialize GridFS buckets
-    this.visibilityRulesBucket = new GridFSBucket(this.connection.db, {
+    this.visibilityRulesBucket = new mongo.GridFSBucket(this.connection.db, {
       bucketName: 'visibility_rules',
     });
-    this.meetingsBucket = new GridFSBucket(this.connection.db, {
+    this.meetingsBucket = new mongo.GridFSBucket(this.connection.db, {
       bucketName: 'one_on_one_meetings',
     });
-    this.goalsBucket = new GridFSBucket(this.connection.db, {
+    this.goalsBucket = new mongo.GridFSBucket(this.connection.db, {
       bucketName: 'performance_goals',
     });
   }

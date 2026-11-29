@@ -8,12 +8,7 @@ import interactionPlugin from '@fullcalendar/interaction';
 import { useAuth } from '@/shared/hooks'; // Add this import
 import { getAllHolidays, getShiftAssignmentsByEmployee } from '../api/index';
 import { getShiftName } from './utils';
-<<<<<<< HEAD
-import s from '../page.module.css'
-=======
-import s from './EmployeeViewCalendar.module.css';
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
-import Calendar from './Calendar';
+import s from '../page.module.css';
 
 const getHolidayColor = (type: string) => {
   switch (type) {
@@ -24,11 +19,7 @@ const getHolidayColor = (type: string) => {
     case 'WEEKLY_REST':
       return '#ff0000ff';
     default:
-<<<<<<< HEAD
       return '#383875ff';
-=======
-      return '#6d65ff';
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
   }
 };
 
@@ -154,7 +145,6 @@ export default function EmployeeViewCalendar({ defaultView = 'holidays' }: { def
   if (loading) return <p>Loading calendar data...</p>;
 
   return (
-<<<<<<< HEAD
     <div className={s.container}>
       {/* View Toggle Buttons */}
       <div style={{
@@ -291,100 +281,3 @@ export default function EmployeeViewCalendar({ defaultView = 'holidays' }: { def
     </div>
   );
 }
-=======
-    <div className={s.calendarContainer}>
-      <div className={s.controls}>
-        <div className={s.toggleContainer}>
-          <button
-            onClick={() => setCalendarView('shifts')}
-            className={`${s.toggleBtn} ${calendarView === 'shifts' ? s.active : ''}`}
-          >
-            My Shifts
-          </button>
-          <button
-            onClick={() => setCalendarView('holidays')}
-            className={`${s.toggleBtn} ${calendarView === 'holidays' ? s.active : ''}`}
-          >
-            Holidays
-          </button>
-        </div>
-
-        <div className={s.legend}>
-          {calendarView === 'shifts' ? (
-            <>
-              <div className={s.legendItem}>
-                <div className={s.dot} style={{ backgroundColor: '#10b981' }}></div>
-                <span>Approved</span>
-              </div>
-              <div className={s.legendItem}>
-                <div className={s.dot} style={{ backgroundColor: '#f59e0b' }}></div>
-                <span>Pending</span>
-              </div>
-              <div className={s.legendItem}>
-                <div className={s.dot} style={{ backgroundColor: '#ef4444' }}></div>
-                <span>Rejected</span>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className={s.legendItem}>
-                <div className={s.dot} style={{ backgroundColor: '#584d4d' }}></div>
-                <span>National</span>
-              </div>
-              <div className={s.legendItem}>
-                <div className={s.dot} style={{ backgroundColor: '#00ff2f' }}></div>
-                <span>Org</span>
-              </div>
-              <div className={s.legendItem}>
-                <div className={s.dot} style={{ backgroundColor: '#ff0000' }}></div>
-                <span>Rest</span>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className={s.calendarWrapper}>
-        <FullCalendar
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-          initialView="dayGridMonth"
-          events={events}
-          height="auto"
-          headerToolbar={{
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay'
-          }}
-          eventClick={(info) => {
-            const event = info.event;
-            const extendedProps = event.extendedProps;
-
-            if (extendedProps.type === 'shift') {
-              alert(
-                `Shift: ${extendedProps.shiftName}\n` +
-                `Status: ${extendedProps.status}\n` +
-                `Time: ${extendedProps.startTime} - ${extendedProps.endTime}\n` +
-                `Date: ${event.start?.toLocaleDateString()}`
-              );
-            } else {
-              alert(
-                `Holiday: ${event.title}\n` +
-                `Date: ${event.start?.toLocaleDateString()}`
-              );
-            }
-          }}
-          eventContent={(eventInfo) => {
-            const timeText = eventInfo.event.allDay ? '' : eventInfo.timeText;
-            return (
-              <div style={{ padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600 }}>
-                {eventInfo.event.title}
-                {timeText && <div style={{ fontSize: '0.7rem', opacity: 0.8 }}>{timeText}</div>}
-              </div>
-            );
-          }}
-        />
-      </div>
-    </div>
-  );
-}
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e

@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Button, Card, Input } from '@/shared/components';
 import { recruitmentApi } from '../../../api/recruitment.api';
 import styles from './ChecklistForm.module.css'; // Assuming we can reuse or create styles
 
-export default function CreateChecklistPage({ params }: { params: { terminationId: string } }) {
+export default function CreateChecklistPage() {
     const router = useRouter();
-    const { terminationId } = params;
+    const { terminationId } = useParams<{ terminationId: string }>();
     const [departments, setDepartments] = useState<string[]>(['IT', 'Finance', 'Facilities', 'HR', 'Admin']);
     const [newDepartment, setNewDepartment] = useState('');
     const [equipment, setEquipment] = useState<string[]>([

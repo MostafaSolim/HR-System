@@ -14,7 +14,7 @@ import {
   Res,
   BadRequestException,
 } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { OrganizationStructureService } from './organization-structure.service';
 import {
   CreateDepartmentDto,
@@ -34,9 +34,9 @@ import {
 } from './dto';
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '../auth';
 import { SystemRole } from '../employee-profile/enums/employee-profile.enums';
-import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { Req } from '@nestjs/common';
-import { Request } from 'express';
+import type { Request } from 'express';
 import { Types } from 'mongoose';
 
 @Controller('organization-structure')

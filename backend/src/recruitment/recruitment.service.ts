@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
-import { Model, Types, Connection } from 'mongoose';
-import { GridFSBucket } from 'mongodb';
+import { Model, Types, Connection, mongo } from 'mongoose';
 import { Readable } from 'stream';
 import { JobTemplate, JobTemplateDocument } from './models/job-template.schema';
 import {
@@ -98,7 +97,7 @@ import {
 @Injectable()
 export class RecruitmentService {
   private readonly logger = new Logger(RecruitmentService.name);
-  private cvBucket: GridFSBucket;
+  private cvBucket: mongo.GridFSBucket;
 
   constructor(
     @InjectModel(JobTemplate.name)
@@ -143,7 +142,7 @@ export class RecruitmentService {
   ) {
     // Initialize GridFS bucket for CVs
     // This creates collections: cvs.files and cvs.chunks
-    this.cvBucket = new GridFSBucket(this.connection.db, {
+    this.cvBucket = new mongo.GridFSBucket(this.connection.db, {
       bucketName: 'cvs',
     });
   }
@@ -684,7 +683,7 @@ export class RecruitmentService {
       if (!Types.ObjectId.isValid(templateId) || templateId.length !== 24) {
         throw new BadRequestException('Invalid templateId format. Must be a valid MongoDB ObjectId (24 characters)');
       }
-      
+
       const template = await this.jobTemplateModel
         .findById(templateId)
         .lean()
@@ -703,7 +702,7 @@ export class RecruitmentService {
         .findOne({ requisitionId: new RegExp(`^${prefix}`) })
         .sort({ requisitionId: -1 })
         .exec();
-      
+
       let sequence = 1;
       if (latest && latest.requisitionId) {
         const lastSequence = parseInt(
@@ -736,7 +735,7 @@ export class RecruitmentService {
 
     // Convert to plain object and ensure requisitionId is explicitly included
     const requisitionObj = requisition.toObject();
-    
+
     // Ensure requisitionId is always present (it should be, but make it explicit)
     return {
       ...requisitionObj,
@@ -838,7 +837,7 @@ export class RecruitmentService {
   // List job requisitions with optional status filter
   async listJobRequisitions(status?: string, department?: string) {
     const query: any = {};
-    
+
     // Map frontend status to backend publishStatus
     if (status && status.trim() !== '') {
       const statusMap: Record<string, string> = {
@@ -864,7 +863,7 @@ export class RecruitmentService {
     const enrichedRequisitions = await Promise.all(
       requisitions.map(async (req: any) => {
         if (!req) return null; // Skip null/undefined items
-        
+
         let hiringManager = null;
         if (req.hiringManagerId) {
           try {
@@ -874,7 +873,7 @@ export class RecruitmentService {
               .select('firstName lastName email employeeNumber')
               .lean()
               .exec();
-            
+
             // If not found, try Candidate
             if (!hiringManager) {
               hiringManager = await this.candidateModel
@@ -888,13 +887,13 @@ export class RecruitmentService {
             console.warn(`Failed to populate hiringManager for requisition ${req._id}:`, error);
           }
         }
-        
+
         // Extract department from populated template
         let reqDepartment = null;
         if (req.templateId && typeof req.templateId === 'object') {
           reqDepartment = (req.templateId as any).department || null;
         }
-        
+
         // Filter by department if provided (case-insensitive)
         if (department && department.trim() !== '') {
           const deptFilter = department.trim().toLowerCase();
@@ -903,7 +902,7 @@ export class RecruitmentService {
             return null; // Skip this requisition if department doesn't match
           }
         }
-        
+
         // Ensure all required fields are present
         const result: any = {
           ...req,
@@ -914,14 +913,14 @@ export class RecruitmentService {
           hiringManager: hiringManager || null,
           department: reqDepartment || null, // Include department in response
         };
-        
+
         // Include templateId if it exists
         if (req.templateId) {
-          result.templateId = typeof req.templateId === 'object' 
+          result.templateId = typeof req.templateId === 'object'
             ? req.templateId._id?.toString() || String(req.templateId._id || req.templateId)
             : req.templateId.toString();
         }
-        
+
         // Include template details if populated
         if (req.templateId && typeof req.templateId === 'object') {
           result.template = {
@@ -932,21 +931,21 @@ export class RecruitmentService {
             skills: (req.templateId as any).skills || [],
           };
         }
-        
+
         // Include optional fields
         if (req.location) result.location = req.location;
         if (req.postingDate) result.postingDate = req.postingDate;
         if (req.expiryDate) result.expiryDate = req.expiryDate;
         if (req.createdAt) result.createdAt = req.createdAt;
         if (req.updatedAt) result.updatedAt = req.updatedAt;
-        
+
         return result;
       })
     );
 
     // Filter out any null/undefined items and return
     const filtered = enrichedRequisitions.filter((req: any) => req !== null && req !== undefined);
-    
+
     return filtered;
   }
 
@@ -1001,7 +1000,7 @@ export class RecruitmentService {
     // Use raw MongoDB driver to ensure we're using the same database as GridFS
     const db = this.connection.db;
     const documentsCollection = db.collection('documents');
-    
+
     const documentData = {
       ownerId: new Types.ObjectId(candidateId), // Explicitly convert to ObjectId
       type: DocumentType.CV,
@@ -1012,7 +1011,7 @@ export class RecruitmentService {
     };
 
     const insertResult = await documentsCollection.insertOne(documentData);
-    
+
     // Fetch the inserted document to return it
     const doc = await documentsCollection.findOne({ _id: insertResult.insertedId });
 
@@ -1036,7 +1035,7 @@ export class RecruitmentService {
   async getCVFile(documentId: string) {
     const doc = await this.documentModel.findById(documentId).exec();
     if (!doc) throw new NotFoundException('Document not found');
-    
+
     // Check if filePath is a GridFS file ID (24 hex characters = ObjectId)
     if (!this.isGridFSFile(doc.filePath)) {
       throw new NotFoundException('CV file not found in GridFS');
@@ -1064,11 +1063,11 @@ export class RecruitmentService {
       .findById(candidateId)
       .lean()
       .exec();
-    
+
     if (!candidate) {
       throw new NotFoundException('Candidate not found');
     }
-    
+
     return candidate;
   }
 
@@ -1168,7 +1167,7 @@ export class RecruitmentService {
     const db = this.connection.db;
     const documentsCollection = db.collection('documents');
     const candidateObjectId = new Types.ObjectId(candidateId);
-    
+
     const doc = await documentsCollection.findOne({
       _id: new Types.ObjectId(documentId),
       $or: [
@@ -1277,7 +1276,7 @@ export class RecruitmentService {
         .exec();
     }
     if (!requisition) throw new NotFoundException('Job requisition not found');
-    
+
     // Candidates can only apply to published requisitions
     if (requisition.publishStatus !== 'published') {
       throw new BadRequestException('This job requisition is not open for applications. It may be in draft or closed status.');
@@ -1316,7 +1315,7 @@ export class RecruitmentService {
 
     // Convert application to plain object to access timestamps
     const applicationObj: any = application.toObject ? application.toObject() : application;
-    
+
     // Return formatted response matching frontend expectations
     return {
       success: true,
@@ -1404,11 +1403,11 @@ export class RecruitmentService {
     const isOffer =
       typeof nextStageName === 'string' &&
       nextStageName.toLowerCase() === 'offer';
-    
-    const newStatus = isHired 
-      ? ApplicationStatus.HIRED 
-      : isOffer 
-        ? ApplicationStatus.OFFER 
+
+    const newStatus = isHired
+      ? ApplicationStatus.HIRED
+      : isOffer
+        ? ApplicationStatus.OFFER
         : ApplicationStatus.IN_PROCESS;
 
     // Update application.currentStage - map stage names to enum values
@@ -1423,17 +1422,17 @@ export class RecruitmentService {
       'Offer': ApplicationStage.OFFER,
       'Hired': ApplicationStage.OFFER, // Hired doesn't have enum, use OFFER as final stage
     };
-    
+
     if (stageEnumMap[nextStageName]) {
       application.currentStage = stageEnumMap[nextStageName];
     }
 
     // Update application.status based on stage
     application.status = newStatus;
-    
+
     // Save the application first
     await application.save();
-    
+
     // record history (history fields are free-form strings, schema unchanged)
     await this.applicationHistoryModel.create({
       applicationId: application._id,
@@ -1466,10 +1465,10 @@ export class RecruitmentService {
       newStatus: updatedApplication?.status || application.status,
       progress,
       success: true,
-      message: isHired 
-        ? 'Application advanced to Hired. Employee profile created automatically.' 
-        : isOffer 
-          ? 'Application advanced to Offer stage.' 
+      message: isHired
+        ? 'Application advanced to Hired. Employee profile created automatically.'
+        : isOffer
+          ? 'Application advanced to Offer stage.'
           : 'Application stage advanced successfully.',
     };
   }
@@ -1519,14 +1518,14 @@ export class RecruitmentService {
   async listApplicationsForCandidate(candidateId: string) {
     // Convert candidateId string to ObjectId for proper querying
     const candidateObjectId = new Types.ObjectId(candidateId);
-    
+
     const apps = await this.applicationModel
       .find({ candidateId: candidateObjectId })
       .populate('requisitionId', 'requisitionId openings location publishStatus postingDate expiryDate')
       .sort({ createdAt: -1 })
       .lean()
       .exec();
-    
+
     // Enrich with requisition details
     const enrichedApps = await Promise.all(
       apps.map(async (a: any) => {
@@ -1562,7 +1561,7 @@ export class RecruitmentService {
             }
           }
         }
-        
+
         const applicationId = a._id?.toString() || String(a._id);
         return {
           _id: applicationId, // Frontend expects _id for key prop
@@ -1576,22 +1575,22 @@ export class RecruitmentService {
         };
       })
     );
-    
+
     return enrichedApps;
   }
 
   // List all applications with optional filters
   async listApplications(filters?: { requisitionId?: string; status?: string; stage?: string }) {
     const query: any = {};
-    
+
     if (filters?.requisitionId) {
       query.requisitionId = new Types.ObjectId(filters.requisitionId);
     }
-    
+
     if (filters?.status) {
       query.status = filters.status;
     }
-    
+
     if (filters?.stage) {
       query.currentStage = filters.stage;
     }
@@ -1616,7 +1615,7 @@ export class RecruitmentService {
               .select('firstName lastName email employeeNumber')
               .lean()
               .exec();
-            
+
             // If not found, try Candidate
             if (!assignedHr) {
               assignedHr = await this.candidateModel
@@ -1629,7 +1628,7 @@ export class RecruitmentService {
             console.warn(`Failed to populate assignedHr for application ${app._id}:`, error);
           }
         }
-        
+
         // Format application data properly
         const formattedApp: any = {
           _id: app._id?.toString() || String(app._id),
@@ -1642,7 +1641,7 @@ export class RecruitmentService {
           createdAt: app.createdAt || null,
           updatedAt: app.updatedAt || null,
         };
-        
+
         // Include candidate details if populated
         if (app.candidateId && typeof app.candidateId === 'object') {
           formattedApp.candidate = {
@@ -1653,7 +1652,7 @@ export class RecruitmentService {
             candidateNumber: app.candidateId.candidateNumber || null,
           };
         }
-        
+
         // Include requisition details if populated
         if (app.requisitionId && typeof app.requisitionId === 'object') {
           formattedApp.requisition = {
@@ -1664,7 +1663,7 @@ export class RecruitmentService {
             publishStatus: app.requisitionId.publishStatus || null,
           };
         }
-        
+
         return formattedApp;
       })
     );
@@ -1705,7 +1704,7 @@ export class RecruitmentService {
           .select('firstName lastName email employeeNumber')
           .lean()
           .exec();
-        
+
         if (!assignedHr) {
           assignedHr = await this.candidateModel
             .findById(application.assignedHr)
@@ -1812,21 +1811,21 @@ export class RecruitmentService {
     string,
     { subject: string; body: string }
   > = {
-    default: {
-      subject:
-        'Application Update from ' +
-        (process.env.COMPANY_NAME || 'Our Company'),
-      body:
-        'Hello {{name}},\n\nThank you for your interest in the role ({{requisitionId}}). After careful consideration, we will not be moving forward with your application at this time. Reason: {{reason}}\n\nWe appreciate your time and wish you the best in your job search.\n\nSincerely,\n' +
-        (process.env.COMPANY_NAME || 'The Team'),
-    },
-    no_experience: {
-      subject: 'Update on your application',
-      body:
-        'Hello {{name}},\n\nWe appreciate your interest. After reviewing your application for {{requisitionId}}, we found that your recent experience does not match the specific requirements for this role. Reason: {{reason}}\n\nThank you for applying.\n' +
-        (process.env.COMPANY_NAME || 'The Team'),
-    },
-  };
+      default: {
+        subject:
+          'Application Update from ' +
+          (process.env.COMPANY_NAME || 'Our Company'),
+        body:
+          'Hello {{name}},\n\nThank you for your interest in the role ({{requisitionId}}). After careful consideration, we will not be moving forward with your application at this time. Reason: {{reason}}\n\nWe appreciate your time and wish you the best in your job search.\n\nSincerely,\n' +
+          (process.env.COMPANY_NAME || 'The Team'),
+      },
+      no_experience: {
+        subject: 'Update on your application',
+        body:
+          'Hello {{name}},\n\nWe appreciate your interest. After reviewing your application for {{requisitionId}}, we found that your recent experience does not match the specific requirements for this role. Reason: {{reason}}\n\nThank you for applying.\n' +
+          (process.env.COMPANY_NAME || 'The Team'),
+      },
+    };
 
   async prepareRejectionNotification(
     applicationId: string,
@@ -2018,9 +2017,9 @@ export class RecruitmentService {
     const total = all.length;
     const avg = total
       ? Math.round(
-          (all.reduce((s: number, r: any) => s + (r.score || 0), 0) / total) *
-            100,
-        ) / 100
+        (all.reduce((s: number, r: any) => s + (r.score || 0), 0) / total) *
+        100,
+      ) / 100
       : null;
 
     // prepare a lightweight notification payload for time-management / notification system
@@ -2056,10 +2055,10 @@ export class RecruitmentService {
     const total = feedbacks.length;
     const avg = total
       ? Math.round(
-          (feedbacks.reduce((s: number, r: any) => s + (r.score || 0), 0) /
-            total) *
-            100,
-        ) / 100
+        (feedbacks.reduce((s: number, r: any) => s + (r.score || 0), 0) /
+          total) *
+        100,
+      ) / 100
       : null;
     return {
       interview,
@@ -2862,10 +2861,10 @@ export class RecruitmentService {
     const avgScore =
       feedbackCount > 0
         ? Math.round(
-            (feedbacks.reduce((s: number, f: any) => s + (f.score || 0), 0) /
-              feedbackCount) *
-              100,
-          ) / 100
+          (feedbacks.reduce((s: number, f: any) => s + (f.score || 0), 0) /
+            feedbackCount) *
+          100,
+        ) / 100
         : null;
 
     return {
@@ -3044,7 +3043,7 @@ export class RecruitmentService {
       .findOne({ nationalId: candidate.nationalId })
       .lean()
       .exec();
-    
+
     if (existingProfile) {
       this.logger.warn(
         `Employee profile already exists for national ID: ${candidate.nationalId}. Profile ID: ${(existingProfile as any)._id}`,

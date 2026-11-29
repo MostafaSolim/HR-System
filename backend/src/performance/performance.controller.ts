@@ -14,7 +14,7 @@ import {
   UseGuards,
   Res,
 } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { PerformanceService } from './performance.service';
 import { CreateAppraisalTemplateDto } from './dto/create-appraisal-template.dto';
 import { UpdateAppraisalTemplateDto } from './dto/update-appraisal-template.dto';
@@ -50,7 +50,7 @@ import { AppraisalCycleStatus } from './enums/performance.enums';
 import { AppraisalDisputeStatus } from './enums/performance.enums';
 import { JwtAuthGuard, RolesGuard, Roles } from '../auth';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { SystemRole } from '../employee-profile/enums/employee-profile.enums';
 
 @Controller('performance')

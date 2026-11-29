@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getPayslipList } from '@/shared/utils/payslipService';
 import { Payslip } from '@/shared/types/payslip';
 import { PayslipTable } from '../components/PayslipTable';
-import styles from './Payslips.module.css';
+import styles from './payslips.module.css';
 
 export default function PayslipListingPage() {
   const [payslips, setPayslips] = useState<Payslip[]>([]);

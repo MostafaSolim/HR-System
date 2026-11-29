@@ -3,20 +3,13 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/shared/hooks";
 import { useRouter } from "next/navigation";
-<<<<<<< HEAD
-import { addPunchToAttendance, createAttendanceRecord, getAllAttendanceRecord, getAllHolidays, getAllShiftAssignmentsByDepartment, getAllShiftAssignmentsByEmployee, getAllShiftAssignmentsByPosition } from "../api/index";
-import s from "../page.module.css";
-import { PunchType } from "../types";
-import * as XLSX from "xlsx";
 import { getAllEmployees } from "../../hr/api/hrApi";
-=======
 import { addPunchToAttendance, createAttendanceRecord, getAllAttendanceRecord, getAllHolidays, getShiftAssignmentsByDepartment, getShiftAssignmentsByEmployee, getShiftAssignmentsByPosition } from "../api/index";
 import s from "../page.module.css";
 import { PunchType } from "../types";
 import * as XLSX from "xlsx";
 import { profileApi } from "../../employee-profile/api/profileApi";
 import styles from "./EmployeeClock.module.css";
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
 
 export default function EmployeeClock() {
   const { user } = useAuth();
@@ -29,9 +22,6 @@ export default function EmployeeClock() {
     failed: number;
     errors: string[];
   } | null>(null);
-<<<<<<< HEAD
-  const router = useRouter(); // This is the router hook for navigation.
-=======
   const [currentTime, setCurrentTime] = useState(new Date());
   const router = useRouter();
 
@@ -40,7 +30,6 @@ export default function EmployeeClock() {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
 
   // Handle manual punch for clocking in/out 
   const handlePunch = async () => {
@@ -61,22 +50,6 @@ export default function EmployeeClock() {
 
       try {
         const [
-<<<<<<< HEAD
-          allEmployees,
-          employeeAssignments,
-          departmentAssignments,
-          positionAssignments,
-          holidays
-        ] = await Promise.all([
-          getAllEmployees(),
-          getAllShiftAssignmentsByEmployee(),
-          getAllShiftAssignmentsByDepartment(),
-          getAllShiftAssignmentsByPosition(),
-          getAllHolidays()
-        ]);
-
-        const currentUserProfile = allEmployees.find((e: any) => e._id === user.userid);
-=======
           profile,
           holidays
         ] = await Promise.all([
@@ -95,7 +68,6 @@ export default function EmployeeClock() {
         ]);
 
         const currentUserProfile = profile;
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
 
         // Helper to compare IDs safely
         const getIdsMatch = (id1: any, id2: any) => {
@@ -302,7 +274,6 @@ export default function EmployeeClock() {
   };
 
   return (
-<<<<<<< HEAD
     <>
       <h1 className={s.header}>Employee Clock In/Out</h1>
 
@@ -328,46 +299,6 @@ export default function EmployeeClock() {
             className={s.button}
           >
             {importLoading ? 'Importing...' : 'Upload Excel File'}
-=======
-    <div className={styles.clockCard}>
-      <div className={styles.statusBadge}>
-        {punchType === PunchType.IN ? "Currently Off Shift" : "Shift In Progress"}
-      </div>
-
-      <div style={{ textAlign: 'center' }}>
-        <h2 style={{ fontSize: '3rem', fontWeight: '800', margin: 0, letterSpacing: '-1px' }}>
-          {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-        </h2>
-        <p style={{ color: 'rgba(255,255,255,0.5)', margin: '5px 0 0 0' }}>
-          {currentTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
-        </p>
-      </div>
-
-      <button
-        className={`${styles.punchCircle} ${punchType === PunchType.OUT ? styles.punchOut : ''}`}
-        onClick={handlePunch}
-        disabled={loading}
-      >
-        <span style={{ fontSize: '2.5rem' }}>{punchType === PunchType.IN ? "📥" : "📤"}</span>
-        <span>{loading ? "..." : `Clock ${punchType}`}</span>
-      </button>
-
-      {message && (
-        <div className={`${styles.message} ${message.includes('success') || message.includes('recorded') ? styles.success : styles.error}`}>
-          {message}
-        </div>
-      )}
-
-      <div className={styles.importSection}>
-        <h3 className={styles.importTitle}>Bulk Management</h3>
-        <div className={styles.importGrid}>
-          <button onClick={downloadTemplate} className={styles.actionBtn}>
-            📄 Download Template
-          </button>
-
-          <label htmlFor="excel-upload" className={`${styles.actionBtn} ${styles.primary}`}>
-            {importLoading ? '...' : '📤 Upload'}
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
           </label>
           <input
             id="excel-upload"
@@ -380,7 +311,6 @@ export default function EmployeeClock() {
         </div>
 
         {importResults && (
-<<<<<<< HEAD
           <div style={{
             padding: '1rem',
             backgroundColor: '#f3f4f6',
@@ -431,19 +361,5 @@ export default function EmployeeClock() {
 
       {message && <p className={s.message}>{message}</p>}
     </>
-=======
-          <div className={styles.results}>
-            <p style={{ color: '#10b981', margin: '0 0 5px 0' }}>✓ Success: {importResults.success}</p>
-            <p style={{ color: '#ef4444', margin: 0 }}>✗ Failed: {importResults.failed}</p>
-            {importResults.errors.length > 0 && (
-              <ul style={{ fontSize: '12px', opacity: 0.7, paddingLeft: '15px', marginTop: '10px' }}>
-                {importResults.errors.map((e, i) => <li key={i}>{e}</li>)}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
->>>>>>> 93b8bb452259e053bfe78b6c8def158e75bc0b0e
   );
 }

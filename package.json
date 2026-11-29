@@ -1,0 +1,25 @@
+{
+  "name": "FullHRSystem",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "concurrently \"cd backend && pnpm start\" \"cd frontend && pnpm start\"",
+    "build:all": "concurrently \"cd backend && pnpm run build\" \"cd frontend && pnpm run build\"",
+    "install:all": "pnpm install --frozen-lockfile"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.23.0",
+      "onFail": "download"
+    }
+  },
+  "type": "module",
+  "dependencies": {
+    "concurrently": "^10.0.7"
+  }
+}

@@ -5,12 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Request } from 'express';
+import type { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import * as dotenv from 'dotenv';
-
-dotenv.config();
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -37,9 +34,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync(token, {
-        secret: process.env.JWT_SECRET || 'default-secret-change-in-production',
-      });
+      const payload = await this.jwtService.verifyAsync(token);
 
       // Attach the payload to the request object
       request['user'] = payload;

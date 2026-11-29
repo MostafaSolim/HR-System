@@ -21,6 +21,7 @@ import { EmployeeSystemRole } from '../employee-profile/models/employee-system-r
 import { SystemRole } from '../employee-profile/enums/employee-profile.enums';
 import { Department } from '../organization-structure/models/department.schema';
 import { Position } from '../organization-structure/models/position.schema';
+import { OrganizationStructureService } from '../organization-structure/organization-structure.service';
 
 // Mock user IDs for testing (these should be valid ObjectIds)
 const mockPayrollManagerId = new Types.ObjectId('507f1f77bcf86cd799439011');
@@ -516,7 +517,6 @@ async function bootstrap() {
     // Sync roles for all HR employees to ensure organizational roles are assigned
     console.log('🔄 Syncing HR employee roles...');
     try {
-      const { OrganizationStructureService } = await import('../organization-structure/organization-structure.service');
       const orgStructureService = app.get(OrganizationStructureService);
       
       await orgStructureService.syncEmployeeRoles(mockHRManagerId.toString());

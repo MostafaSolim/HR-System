@@ -20,7 +20,7 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { Response } from "express";
+import type { Response } from "express";
 import { ApiOperation, ApiResponse, ApiBody } from "@nestjs/swagger";
 import { RecruitmentService } from "./recruitment.service";
 import { CreateJobTemplateDto } from "./dto/create-job-template.dto";
@@ -33,7 +33,7 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { Public } from "../auth/decorators/public.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
-import { JwtPayload } from "../auth/interfaces/jwt-payload.interface";
+import type { JwtPayload } from "../auth/interfaces/jwt-payload.interface";
 import { SystemRole } from "../employee-profile/enums/employee-profile.enums";
 import { CreateChecklistDto } from "./dto/create-checklist.dto";
 import { UploadOnboardingDocumentDto } from "./dto/upload-onboarding-document.dto";

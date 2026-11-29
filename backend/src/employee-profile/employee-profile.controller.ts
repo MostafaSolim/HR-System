@@ -16,7 +16,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { EmployeeProfileService } from './employee-profile.service';
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '../auth';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';

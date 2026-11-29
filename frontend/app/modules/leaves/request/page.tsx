@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@/shared/components/Card';
 import { Button } from '@/shared/components/Button';
@@ -8,7 +8,7 @@ import { Input } from '@/shared/components/Input';
 import styles from '../leaves.module.css';
 import { useLeaves } from '../contexts/LeavesContext';
 
-export default function LeaveRequestPage() {
+function LeaveRequest() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const editId = searchParams.get('editId');
@@ -289,5 +289,13 @@ export default function LeaveRequestPage() {
                 </form>
             </Card>
         </div>
+    );
+}
+
+export default function LeaveRequestPage() {
+    return (
+        <Suspense fallback={<p>Loading...</p>}>
+            <LeaveRequest />
+        </Suspense>
     );
 }
