@@ -153,9 +153,6 @@ export default function Home() {
     const userType = user.userType;
     const actions: QuickAction[] = [];
 
-    // Home
-    actions.push({ label: 'Home', route: ROUTES.HOME, icon: '🏠' });
-
     // Profile
     if (userType === 'employee') {
       actions.push({
@@ -244,24 +241,12 @@ export default function Home() {
       });
     }
 
-    // Time Management
-    if (
-      userRoles.includes(SystemRole.HR_ADMIN) ||
-      userRoles.includes(SystemRole.SYSTEM_ADMIN) ||
-      userRoles.includes(SystemRole.HR_MANAGER) ||
-      userRoles.includes(SystemRole.DEPARTMENT_HEAD)
-    ) {
-      actions.push({
-        label: 'Time Management',
-        route: ROUTES.TIME_MANAGEMENT,
-        icon: '🕐',
-        roles: [
-          SystemRole.HR_ADMIN,
-          SystemRole.SYSTEM_ADMIN,
-          SystemRole.HR_MANAGER,
-          SystemRole.DEPARTMENT_HEAD,
-        ],
-      });
+    if (userRoles.includes(SystemRole.HR_MANAGER) || userRoles.includes(SystemRole.HR_EMPLOYEE)) {
+      actions.push({ label: 'Onboarding', route: ROUTES.ONBOARDING, icon: '📋' });
+    }
+
+    if (userType === 'employee') {
+      actions.push({ label: 'Time Management', route: ROUTES.TIME_MANAGEMENT, icon: '🕐' });
     }
 
     // Payroll
@@ -293,16 +278,6 @@ export default function Home() {
         label: 'Performance',
         route: ROUTES.PERFORMANCE,
         icon: '📈',
-        userTypes: ['employee'],
-      });
-    }
-
-    // Time Management
-    if (userType === 'employee') {
-      actions.push({
-        label: 'Time Management',
-        route: ROUTES.TIME_MANAGEMENT,
-        icon: '🕐',
         userTypes: ['employee'],
       });
     }

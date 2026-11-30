@@ -49,15 +49,22 @@ export default function CreateScheduleRuleForm({
 }) {
   const [name, setName] = useState("");
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [rotating, setRotating] = useState(false);
+  const [workDays, setWorkDays] = useState(4);
+  const [restDays, setRestDays] = useState(3);
+  const [error, setError] = useState("");
   const [active, setActive] = useState(true);
   const [loading, setLoading] = useState(false);
   const [selectedTemplate, setSelectedTemplate] =
     useState<TemplateKey | "">("");
 
-  const label = useMemo(() => daysToLabel(days), [days]);
+  const weekdayLabel = useMemo(() => daysToLabel(days), [days]);
+  const label = rotating ? `${workDays} days on / ${restDays} days off` : weekdayLabel;
 
   const applyTemplate = (key: TemplateKey) => {
   const t = templates[key];
+  setRotating(key === "FOUR_ON_THREE_OFF");
+  if (!t) return;
   setName(t.name);
 
   if ("days" in t) {
@@ -74,17 +81,22 @@ export default function CreateScheduleRuleForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !days.length) return;
+    if (!name.trim() || (!rotating && !days.length)) return;
 
     setLoading(true);
+    setError("");
     try {
-      await createSchedule({
+      const saved = await createSchedule({
         name: name.trim(),
         pattern: label,
-        days,
         active,
       });
+      if (!saved) {
+        setError("Could not save the schedule rule.");
+        return;
+      }
       setName("");
+      setRotating(false);
       setDays([1, 2, 3, 4, 5]);
       setSelectedTemplate("");
       onCreated();
@@ -122,7 +134,17 @@ export default function CreateScheduleRuleForm({
             onChange={(e) => setName(e.target.value)}
           />
 
-          <label className={s.description}>Weekdays</label>
+          <label>
+            <input type="checkbox" checked={rotating} onChange={e => setRotating(e.target.checked)} />
+            Rotating cycle
+          </label>
+          {rotating ? (
+            <div>
+              <label>Days on <input type="number" min={1} max={99} required value={workDays} onChange={e => setWorkDays(Number(e.target.value))} /></label>
+              <label>Days off <input type="number" min={1} max={99} required value={restDays} onChange={e => setRestDays(Number(e.target.value))} /></label>
+            </div>
+          ) : <fieldset>
+          <legend>Weekdays</legend>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {DAYS.map((d, i) => (
               <label key={i}>
@@ -136,6 +158,8 @@ export default function CreateScheduleRuleForm({
             ))}
           </div>
 
+          </fieldset>}
+          {error && <p role="alert">{error}</p>}
           <p className={s.description}>
             <strong>Auto:</strong> {label}
           </p>

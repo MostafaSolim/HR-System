@@ -241,6 +241,10 @@ export function Navbar() {
       });
     }
 
+    if (userType === 'employee') {
+      items.push({ label: 'Time Management', route: ROUTES.TIME_MANAGEMENT });
+    }
+
     // Leaves
     if (userType === 'employee' || isHrUser) {
       items.push({

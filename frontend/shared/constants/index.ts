@@ -68,6 +68,7 @@ export const ROUTES = {
   PAYROLL_TRACKING: '/modules/payroll-tracking',
   PERFORMANCE: '/modules/performance',
   RECRUITMENT: '/modules/recruitment',
+  ONBOARDING: '/modules/recruitment/onboarding',
   TIME_MANAGEMENT: '/modules/time-management',
   EMPLOYEE_TIME_MANAGEMENT: '/modules/time-management',
 } as const;

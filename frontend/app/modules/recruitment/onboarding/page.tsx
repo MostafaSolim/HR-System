@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { ROUTES } from '@/shared/constants';
 import { Suspense, useState } from 'react';
 import { Button, Card } from '@/shared/components';
 import ContractsList from '../components/ContractsList';
@@ -39,9 +40,12 @@ function OnboardingDashboardContent() {
             </header>
 
             <div className={styles.content}>
-                <div style={{ marginBottom: '1rem' }}>
-                    <Button variant="outline" onClick={() => window.location.href = '/modules/recruitment/recruitent'}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                    <Button variant="outline" onClick={() => router.push(ROUTES.RECRUITMENT)}>
                         Back to Recruitment
+                    </Button>
+                    <Button variant="outline" onClick={() => router.push(ROUTES.RECRUITMENT + '/document-verification')}>
+                        Verify documents
                     </Button>
                 </div>
 

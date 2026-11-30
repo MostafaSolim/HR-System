@@ -59,13 +59,14 @@
 }
 
 .navLink {
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   text-decoration: none;
   color: #666;
   font-weight: 500;
   border-radius: 6px;
   transition: all 0.2s;
   font-size: 0.95rem;
+  white-space: nowrap;
 }
 
 .navLink:hover {
@@ -300,7 +301,7 @@
 }
 
 /* Mobile Styles */
-@media (max-width: 768px) {
+@media (max-width: 1240px) {
   .container {
     padding: 0 1rem;
   }

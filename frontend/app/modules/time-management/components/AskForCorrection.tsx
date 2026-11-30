@@ -7,7 +7,7 @@ import { AttendanceRecord, CorrectionRequestStatus } from "../types";
 import { useAuth } from "@/shared/hooks";
 
 interface CreateAttendanceCorrectionFormProps {
-  onCreated: () => void;
+  onCreated?: () => void;
 }
 
 export default function AskForCorrection({
@@ -39,7 +39,7 @@ export default function AskForCorrection({
       setAttendanceRecordId("");
       setStatus(undefined);
       setReason("");
-      onCreated();
+      onCreated?.();
     } finally {
       setLoading(false);
     }

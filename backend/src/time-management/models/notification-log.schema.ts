@@ -14,7 +14,15 @@ export class NotificationLog {
 
   @Prop()
   message?: string;
+
+  @Prop()
+  eventKey?: string;
 }
 
 export const NotificationLogSchema =
   SchemaFactory.createForClass(NotificationLog);
+
+NotificationLogSchema.index(
+  { eventKey: 1, to: 1 },
+  { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } },
+);

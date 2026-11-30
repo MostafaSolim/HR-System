@@ -1,62 +1,74 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import CreateOvertimeRuleForm from "../components/CreateOvertimeRuleForm";
-import OvertimeRuleList from "../components/OvertimeRuleList";
-import s from "../../../page.module.css";
-import { OvertimeRule } from "../types";
-import { deleteOvertime, getOvertime } from '../api/index';
-import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ROUTES } from '@/shared/constants';
+import { useAuth } from '@/shared/hooks';
+import { deleteOvertime, getOvertime } from '../api';
+import { overtimeEditRoles, overtimeViewRoles, timeReviewRoles } from '../access';
+import CreateOvertimeRuleForm from '../components/CreateOvertimeRuleForm';
+import OvertimeRuleList from '../components/OvertimeRuleList';
+import { OvertimeRule } from '../types';
+import s from '../page.module.css';
 
 export default function OvertimeRulePage() {
-  const [overtimerules, setOvertimeRules] = useState<OvertimeRule[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user, isLoading } = useAuth();
+  const [rules, setRules] = useState<OvertimeRule[]>();
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const canView = overtimeViewRoles.some(role => user?.roles.includes(role));
+  const canEdit = overtimeEditRoles.some(role => user?.roles.includes(role));
+  const canViewReports = timeReviewRoles.some(role => user?.roles.includes(role));
 
-  const load = async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
+    setLoadError(false);
+    setActionError(false);
     try {
-      const data = await getOvertime();
-      setOvertimeRules(data);
-    } catch (err) {
-      console.error("Error fetching overtimerules:", err);
-    } finally {
-      setLoading(false);
+      setRules(await getOvertime());
+    } catch {
+      setLoadError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (canView) void load();
+  }, [canView, load, user?.userid]);
+
+  const removeRule = async (id: string) => {
+    setActionError(false);
+    try {
+      await deleteOvertime(id);
+      await load();
+    } catch {
+      setActionError(true);
     }
   };
 
-  useEffect(() => {
-    load();
-  }, []);
-
-  const handleDelete = async (id: string) => {
-    await deleteOvertime(id);
-    load();
-  };
-
-  const router = useRouter();
-  const pathname = usePathname();
-
-  const gotoReportsPage = () => {
-    const parts = pathname.split("/").filter(Boolean);
-    parts[parts.length - 1] = "reports";
-    router.push("/" + parts.join("/"));
-  };
-
   return (
-    <div className={s.container}>
-      <h1 className={s.header}>OvertimeRules</h1>
-
-      {loading ? (
-        <p>Loading...</p>
-      ) : (
+    <main className={s.timeHub}>
+      <Link href={ROUTES.TIME_MANAGEMENT}>Time Management</Link>
+      <header className={s.timeHubHeader}>
+        <h1>Overtime rules</h1>
+        {canViewReports && <Link href={ROUTES.TIME_MANAGEMENT + '/reports'}>Attendance reports</Link>}
+      </header>
+      {isLoading && <p role="status">Loading overtime rules…</p>}
+      {!isLoading && !canView && <p>Your account does not have access to overtime rules.</p>}
+      {canView && (
         <>
-          <OvertimeRuleList overtimerules={overtimerules} onDelete={handleDelete} />
-          <CreateOvertimeRuleForm onCreated={load} />
+          {loadError ? (
+            <div role="alert">
+              <p>Could not load overtime rules.</p>
+              <button type="button" onClick={load}>Try again</button>
+            </div>
+          ) : rules ? (
+            <>
+              {actionError && <p role="alert">Could not save the change. Try again.</p>}
+              <OvertimeRuleList overtimerules={rules} onDelete={removeRule} onChange={load} onError={() => setActionError(true)} canEdit={canEdit} />
+              {canEdit && <CreateOvertimeRuleForm onCreated={load} />}
+            </>
+          ) : !isLoading && <p role="status">Loading overtime rules…</p>}
         </>
       )}
-      <button type="button"className={s.buttonDark}onClick={gotoReportsPage}>
-        Go to Reports Page
-      </button>
-    </div>
+    </main>
   );
 }

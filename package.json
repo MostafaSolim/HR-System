@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "concurrently \"cd backend && pnpm start\" \"cd frontend && pnpm start\"",
+    "start": "concurrently \"cd backend && pnpm start\" \"cd frontend && pnpm dev\"",
     "build:all": "concurrently \"cd backend && pnpm run build\" \"cd frontend && pnpm run build\"",
     "install:all": "pnpm --filter . --filter ./backend --filter ./frontend install --frozen-lockfile",
     "seed:demo-employees": "pnpm --dir backend exec node --env-file=.env -r ts-node/register/transpile-only src/seeds/seed-demo-employees.ts"

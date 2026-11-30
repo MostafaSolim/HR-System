@@ -14,31 +14,40 @@ export function AttendanceCorrectionManagementForHRManager() {
     useState<AttendanceCorrectionReview[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  interface AttendanceCorrectionManagementForHRManagerProps {
-    onCreated: () => void;
-  }
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    getPendingCorrectionsForManager().then((data) => {
-      setPendingCorrections(data);
-      setIsLoaded(true);
-    });
+    getPendingCorrectionsForManager()
+      .then(setPendingCorrections)
+      .catch(() => setError('Could not load pending corrections. Reload to try again.'))
+      .finally(() => setIsLoaded(true));
   }, []);
 
   const approve = async (id: string) => {
-    await approveAttendanceCorrection(id);
-    setPendingCorrections((prev) => prev.filter((r) => r.id !== id));
+    await review(id, approveAttendanceCorrection);
   };
 
   const reject = async (id: string) => {
-    await rejectAttendanceCorrection(id);
-    setPendingCorrections((prev) => prev.filter((r) => r.id !== id));
+    await review(id, rejectAttendanceCorrection);
   };
 
-  if (!isLoaded) return <p>Loading…</p>;
+  const review = async (id: string, submit: (id: string) => Promise<unknown>) => {
+    setError('');
+    try {
+      await submit(id);
+      setPendingCorrections((prev) => prev.filter((r) => r.id !== id));
+    } catch {
+      setError('Could not save the decision. Try again.');
+    }
+  };
+
+  if (error && !pendingCorrections.length) return <p role="alert">{error}</p>;
+  if (!isLoaded) return <p role="status">Loading corrections…</p>;
+  if (!pendingCorrections.length) return <p>No pending attendance corrections.</p>;
 
   return (
     <div className={s.attendancerecordContainer}>
+      {error && <p role="alert">{error}</p>}
       {pendingCorrections.map((r) => (
         <div key={r.id} className={s.Card}>
           <h4>{r.employeeName} ({r.employeeNumber})</h4>

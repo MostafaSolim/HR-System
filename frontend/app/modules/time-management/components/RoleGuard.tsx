@@ -48,7 +48,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
                 gap: '20px',
             }}>
                 <h1 style={{ fontSize: '3rem' }}>🚫 Access Denied</h1>
-                <p style={{ color: 'rgba(255,255,255,0.6)' }}>
+                <p>
                     You do not have the required permissions to access this page.
                 </p>
                 <button

@@ -1074,10 +1074,9 @@ export class RecruitmentController {
 
   @Get("onboarding/tracker/:employeeId")
   @UseGuards(RolesGuard)
-  @Roles(SystemRole.DEPARTMENT_EMPLOYEE, SystemRole.HR_EMPLOYEE, SystemRole.DEPARTMENT_HEAD)
+  @Roles(SystemRole.DEPARTMENT_EMPLOYEE, SystemRole.HR_EMPLOYEE, SystemRole.HR_MANAGER, SystemRole.DEPARTMENT_HEAD)
   @ApiOperation({
-    summary:
-      "View onboarding progress tracker. Employee sees next steps; HR/Manager can view team trackers.",
+    summary: "View your own onboarding progress or review employee progress as HR.",
   })
   @ApiResponse({
     status: 200,
@@ -1090,18 +1089,11 @@ export class RecruitmentController {
   @ApiResponse({ status: 404, description: "Onboarding not found." })
   async getTracker(
     @Param("employeeId") employeeId: string,
-    @Request() req: any,
+    @CurrentUser() user: JwtPayload,
   ): Promise<any> {
-    // Authorization: employee can only view own tracker; HR/Manager can view anyone
-    if (
-      (req.user?.id as string) !== employeeId &&
-      !["HR", "Manager", "SYSTEM_ADMIN"].includes(
-        (req.user?.role as string) || "",
-      )
-    ) {
-      throw new ForbiddenException(
-        `Cannot view tracker for employee ${employeeId}. Only your own or HR/Manager can access.`,
-      );
+    const canReview = user.roles.some(role => role === SystemRole.HR_MANAGER || role === SystemRole.HR_EMPLOYEE);
+    if (String(user.userid) !== employeeId && !canReview) {
+      throw new ForbiddenException("You can only view your own onboarding tracker.");
     }
     return this.recruitmentService.getTracker(employeeId);
   }

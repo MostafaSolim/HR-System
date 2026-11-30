@@ -1,5 +1,4 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { TimeManagementController } from './time-management.controller';
 import { TimeManagementService } from './time-management.service';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
@@ -44,6 +43,29 @@ import { EmployeeSystemRole, EmployeeSystemRoleSchema } from '../employee-profil
 import { EmployeeProfile, EmployeeProfileSchema } from '../employee-profile/models/employee-profile.schema';
 import { LeaveRequest, LeaveRequestSchema } from '../leaves/models/leave-request.schema';
 
+import { ShiftsService } from './shifts/shifts.service';
+import { ShiftsController } from './shifts/shifts.controller';
+import { ShiftAssignmentsService } from './shift-assignments/shift-assignments.service';
+import { ShiftAssignmentsController } from './shift-assignments/shift-assignments.controller';
+import { WorkCalendarService } from './work-calendar/work-calendar.service';
+import { WorkCalendarController } from './work-calendar/work-calendar.controller';
+import { ScheduleRulesService } from './schedule-rules/schedule-rules.service';
+import { ScheduleRulesController } from './schedule-rules/schedule-rules.controller';
+import { ShiftTypesService } from './shift-types/shift-types.service';
+import { ShiftTypesController } from './shift-types/shift-types.controller';
+import { OvertimeService } from './overtime/overtime.service';
+import { OvertimeController } from './overtime/overtime.controller';
+import { LatenessRulesService } from './lateness-rules/lateness-rules.service';
+import { LatenessRulesController } from './lateness-rules/lateness-rules.controller';
+import { AttendanceService } from './attendance/attendance.service';
+import { AttendanceController } from './attendance/attendance.controller';
+import { TimeExceptionsService } from './time-exceptions/time-exceptions.service';
+import { TimeExceptionsController } from './time-exceptions/time-exceptions.controller';
+import { AttendanceCorrectionsService } from './attendance-corrections/attendance-corrections.service';
+import { AttendanceCorrectionsController } from './attendance-corrections/attendance-corrections.controller';
+import { NotificationsService } from './notifications/notifications.service';
+import { NotificationsController } from './notifications/notifications.controller';
+
 @Module({
   imports: [
     forwardRef(() => AuthModule),
@@ -68,8 +90,33 @@ import { LeaveRequest, LeaveRequestSchema } from '../leaves/models/leave-request
       { name: EmployeeSystemRole.name, schema: EmployeeSystemRoleSchema },
     ]),
   ],
-  controllers: [TimeManagementController],
-  providers: [TimeManagementService],
+  controllers: [
+    ShiftsController,
+    ShiftAssignmentsController,
+    WorkCalendarController,
+    ScheduleRulesController,
+    ShiftTypesController,
+    OvertimeController,
+    LatenessRulesController,
+    AttendanceController,
+    TimeExceptionsController,
+    AttendanceCorrectionsController,
+    NotificationsController,
+  ],
+  providers: [
+    TimeManagementService,
+    ShiftsService,
+    ShiftAssignmentsService,
+    WorkCalendarService,
+    ScheduleRulesService,
+    ShiftTypesService,
+    OvertimeService,
+    LatenessRulesService,
+    AttendanceService,
+    TimeExceptionsService,
+    AttendanceCorrectionsService,
+    NotificationsService,
+  ],
   exports: [TimeManagementService],
 })
 export class TimeManagementModule { }

@@ -7,7 +7,9 @@ import { updateOvertime } from "../api";
 interface OvertimeRuleListProps {
   overtimerules: OvertimeRule[];
   onDelete: (id: string) => void;
-  onToggleStatus?: (id: string) => void; // To handle status change
+  onChange: () => void;
+  onError: () => void;
+  canEdit: boolean;
 }
 
 const getOvertimeRuleId = (r: any) =>
@@ -16,7 +18,9 @@ const getOvertimeRuleId = (r: any) =>
 export default function OvertimeRuleList({
   overtimerules,
   onDelete,
-  onToggleStatus,
+  onChange,
+  onError,
+  canEdit,
 }: OvertimeRuleListProps) {
   if (!overtimerules.length) return <p>No overtime rules found</p>;
 
@@ -24,9 +28,9 @@ export default function OvertimeRuleList({
   const handleToggleClick = async (id: string, currentActive: boolean) => {
     try {
       await updateOvertime(id, { active: !currentActive }); // Update API to change active status
-      if(onToggleStatus)onToggleStatus(id); // Let parent update state after toggling
+      onChange();
     } catch (err) {
-      console.error("Failed to toggle status:", err);
+      onError();
     }
   };
 
@@ -50,7 +54,7 @@ export default function OvertimeRuleList({
               Approved? {overtimerule.approved ? "Yes" : "No"}
             </p>
 
-            <div className={s.buttonContainer}>
+            {canEdit && id && <div className={s.buttonContainer}>
               <button
                 className={`${s.button} ${overtimerule.active ? s.deactivateBtn : s.activateBtn}`}
                 onClick={() => handleToggleClick(id, overtimerule.active)}
@@ -64,7 +68,7 @@ export default function OvertimeRuleList({
               >
                 Delete
               </button>
-            </div>
+            </div>}
           </div>
         );
       })}

@@ -9,13 +9,15 @@ interface SystemInitProps {
     shiftsCount: number;
     latenessRulesCount: number;
     scheduleRulesCount?: number;
+    canConfigureLateness?: boolean;
 }
 
 export default function SystemInit({
     shiftTypesCount,
     shiftsCount,
     latenessRulesCount,
-    scheduleRulesCount = 0
+    scheduleRulesCount = 0,
+    canConfigureLateness = true
 }: SystemInitProps) {
     const router = useRouter();
 
@@ -39,7 +41,7 @@ export default function SystemInit({
                 icon: '⏱'
             };
         }
-        if (latenessRulesCount === 0) {
+        if (canConfigureLateness && latenessRulesCount === 0) {
             return {
                 step: 3,
                 title: 'Configure Lateness Rules',
@@ -77,7 +79,7 @@ export default function SystemInit({
             completed: latenessRulesCount > 0,
             icon: '⚠️'
         }
-    ];
+    ].slice(0, canConfigureLateness ? 3 : 2);
 
     return (
         <div className={styles.container}>

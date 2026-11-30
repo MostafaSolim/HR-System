@@ -1,5 +1,7 @@
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ROUTES } from '@/shared/constants';
 import { Card, Button } from '@/shared/components';
 import RecruitmentPostings from './RecruitmentPostings';
 import HRApplicationList from './HRApplicationList';
@@ -7,6 +9,7 @@ import HRConfigurationView from './HRConfigurationView';
 import styles from './HRRecruitmentView.module.css';
 
 export default function HRRecruitmentView() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'jobs' | 'applications' | 'config'>('jobs');
 
   return (
@@ -20,9 +23,9 @@ export default function HRRecruitmentView() {
         <div style={{ marginBottom: '1rem', display: 'flex', gap: '1rem' }}>
           <Button
             variant="primary"
-            onClick={() => window.location.href = '/modules/recruitment/onboarding'}
+            onClick={() => router.push(ROUTES.ONBOARDING)}
           >
-            📋 Go to Onboarding Management
+            Onboarding
           </Button>
           <Button
             variant="primary"

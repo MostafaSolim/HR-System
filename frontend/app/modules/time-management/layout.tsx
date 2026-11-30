@@ -1,39 +1,16 @@
-"use client";
+'use client';
 
-import React from 'react';
 import { usePathname } from 'next/navigation';
+import { ROUTES } from '@/shared/constants';
 import { RoleGuard } from './components/RoleGuard';
-import { SystemRole } from '@/shared/types';
+import { getTimeManagementRouteRoles } from './access';
 
-export default function TimeManagementLayout({
-    children,
-}: {
-    children: React.ReactNode;
-}) {
+export default function TimeManagementLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
-
-    // Public routes that anyone with a login can see
-    const publicRoutes = [
-        '/modules/time-management',
-        '/modules/time-management/EmployeeDashboard'
-    ];
-
-    const isPublicRoute = publicRoutes.some(route => pathname === route);
-
-    if (isPublicRoute) {
+    if (pathname === ROUTES.TIME_MANAGEMENT || pathname === `${ROUTES.TIME_MANAGEMENT}/EmployeeDashboard`) {
         return <>{children}</>;
     }
 
-    // All other routes require Admin or HR roles
-    return (
-        <RoleGuard
-            allowedRoles={[
-                SystemRole.SYSTEM_ADMIN,
-                SystemRole.HR_ADMIN,
-                SystemRole.HR_MANAGER
-            ]}
-        >
-            {children}
-        </RoleGuard>
-    );
+    const path = pathname.slice(ROUTES.TIME_MANAGEMENT.length + 1);
+    return <RoleGuard allowedRoles={getTimeManagementRouteRoles(path)}>{children}</RoleGuard>;
 }

@@ -6,8 +6,10 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import { useAuth } from '@/shared/hooks'; // Add this import
-import { getAllHolidays, getShiftAssignmentsByEmployee } from '../api/index';
-import { getShiftName } from './utils';
+import { getAllHolidays, getEmployeeSchedule } from '../api/index';
+import type { ComponentProps } from 'react';
+
+type CalendarEvents = ComponentProps<typeof FullCalendar>['events'];
 import s from '../page.module.css';
 
 const getHolidayColor = (type: string) => {
@@ -23,31 +25,21 @@ const getHolidayColor = (type: string) => {
   }
 };
 
-const getShiftAssignmentColor = (status: string) => {
-  switch (status) {
-    case 'APPROVED':
-      return '#10b981'; // Green
-    case 'PENDING':
-      return '#f59e0b'; // Yellow
-    case 'REJECTED':
-      return '#ef4444'; // Red
-    case 'CANCELLED':
-      return '#6b7280'; // Gray
-    default:
-      return '#3b82f6'; // Blue
-  }
-};
-
 export default function EmployeeViewCalendar({ defaultView = 'holidays' }: { defaultView?: 'holidays' | 'shifts' }) {
   const { user } = useAuth(); // Get the logged-in user
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<CalendarEvents>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [range, setRange] = useState<{ from: string; to: string }>();
   const [calendarView, setCalendarView] = useState<'holidays' | 'shifts'>(defaultView);
 
   useEffect(() => {
+    let current = true;
     const fetchData = async () => {
       try {
         setLoading(true);
+        setError('');
+        setEvents([]);
 
         if (calendarView === 'holidays') {
           // Fetch holidays
@@ -63,86 +55,21 @@ export default function EmployeeViewCalendar({ defaultView = 'holidays' }: { def
               color: getHolidayColor(h.type),
               extendedProps: { type: 'holiday' }
             }));
-          setEvents(holidayEvents);
+          if (current) setEvents(holidayEvents);
         } else {
-          // Fetch shift assignments for the current employee
-          if (user?.userid) {
-            const shiftAssignments = await getShiftAssignmentsByEmployee(user.userid);
-
-            // Transform shift assignments into calendar events
-            const shiftEvents = await Promise.all(
-              shiftAssignments.map(async (assignment: any) => {
-                // Fetch shift details to get name and times
-                const shift = await getShiftAssignmentsByEmployee(assignment.shiftId);
-
-                const startDate = new Date(assignment.startDate);
-                const endDate = assignment.endDate ? new Date(assignment.endDate) : null;
-
-                // Create recurring events for each day in the date range
-                const events = [];
-                const currentDate = new Date(startDate);
-
-                while (!endDate || currentDate <= endDate) {
-                  if (shift) {
-                    // Create event with shift timing
-                    const eventDate = new Date(currentDate);
-                    const eventStart = new Date(eventDate);
-                    const eventEnd = new Date(eventDate);
-
-                    // Parse shift start/end times
-                    if (shift.startTime && shift.endTime) {
-                      const [startHour, startMinute] = shift.startTime.split(':').map(Number);
-                      const [endHour, endMinute] = shift.endTime.split(':').map(Number);
-
-                      eventStart.setHours(startHour, startMinute, 0);
-                      eventEnd.setHours(endHour, endMinute, 0);
-                    }
-
-                    events.push({
-                      id: `shift-${assignment._id}-${eventDate.toISOString().split('T')[0]}`,
-                      title: `${getShiftName(shift, assignment.shiftId)}`,
-                      start: eventStart.toISOString(),
-                      end: eventEnd.toISOString(),
-                      allDay: true,
-                      color: getShiftAssignmentColor(assignment.status),
-                      extendedProps: {
-                        type: 'shift',
-                        shiftName: shift.name,
-                        status: assignment.status,
-                        startTime: shift.startTime,
-                        endTime: shift.endTime,
-                        assignmentId: assignment._id
-                      }
-                    });
-                  }
-
-                  // Move to next day
-                  currentDate.setDate(currentDate.getDate() + 1);
-
-                  // If no end date, only show one day
-                  if (!endDate) break;
-                }
-
-                return events;
-              })
-            );
-
-            // Flatten the array of arrays
-            const flattenedEvents = shiftEvents.flat();
-            setEvents(flattenedEvents);
-          }
+          const schedule = user?.userid && range ? await getEmployeeSchedule(range.from, range.to) : [];
+          if (current) setEvents(schedule);
         }
-      } catch (error) {
-        console.error('Error fetching calendar data:', error);
+      } catch {
+        if (current) setError('Could not load calendar data.');
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     };
 
     fetchData();
-  }, [user?.userid, calendarView]);
-
-  if (loading) return <p>Loading calendar data...</p>;
+    return () => { current = false; };
+  }, [user?.userid, calendarView, range]);
 
   return (
     <div className={s.container}>
@@ -194,26 +121,7 @@ export default function EmployeeViewCalendar({ defaultView = 'holidays' }: { def
         justifyContent: 'center',
         fontSize: '0.875rem'
       }}>
-        {calendarView === 'shifts' ? (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{ width: '12px', height: '12px', backgroundColor: '#10b981', borderRadius: '2px' }}></div>
-              <span>Approved</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{ width: '12px', height: '12px', backgroundColor: '#f59e0b', borderRadius: '2px' }}></div>
-              <span>Pending</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{ width: '12px', height: '12px', backgroundColor: '#ef4444', borderRadius: '2px' }}></div>
-              <span>Rejected</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{ width: '12px', height: '12px', backgroundColor: '#6b7280', borderRadius: '2px' }}></div>
-              <span>Cancelled</span>
-            </div>
-          </>
-        ) : (
+        {calendarView === 'holidays' && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               <div style={{ width: '12px', height: '12px', backgroundColor: '#584d4dff', borderRadius: '2px' }}></div>
@@ -231,7 +139,15 @@ export default function EmployeeViewCalendar({ defaultView = 'holidays' }: { def
         )}
       </div>
 
+      {loading && <p role="status">Loading calendar data…</p>}
+      {error && <p role="alert">{error}</p>}
       <FullCalendar
+        datesSet={({ startStr, endStr }) => {
+          const from = startStr.slice(0, 10);
+          const to = endStr.slice(0, 10);
+          setRange(previous => previous?.from === from && previous.to === to ? previous : { from, to });
+        }}
+
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
         initialView="dayGridMonth"
         events={events}
